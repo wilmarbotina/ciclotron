@@ -7,12 +7,13 @@ from modelo import Ciclotron, MEV
 RAIZ = Path(__file__).resolve().parent.parent
 
 
-def simular(c, pasos_por_periodo=800, max_periodos=500):
+def simular(c, pasos_por_periodo=800, max_periodos=500, vx0=0.0):
     dt = c.periodo / pasos_por_periodo
     tb = c.q * c.B / c.m * dt / 2
     s = 2 * tb / (1 + tb**2)
 
-    x = y = vx = vy = t = 0.0
+    x = y = vy = t = 0.0
+    vx = vx0
     filas = [(t, x, y, vx, vy)]
 
     for _ in range(max_periodos * pasos_por_periodo):
