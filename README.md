@@ -80,7 +80,7 @@ ciclotron/
 Requiere Python 3 (probado con 3.12) en Linux.
 
 ```bash
-git clone <URL-del-repositorio>
+git clone git@github.com:wilmarbotina/ciclotron.git
 cd ciclotron
 python3 -m venv .venv
 source .venv/bin/activate

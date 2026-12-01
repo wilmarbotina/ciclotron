@@ -63,9 +63,9 @@ def main():
           f"relativista = {energia_teorica_rel_MeV(c):.2f} MeV")
 
     # 1. Límite clásico: con c enorme debe reproducir la simulación clásica
-    r_lim = resumen(c, simular_rel(c, c_luz=1e10))
+    r_lim = resumen(c, simular_rel(c, c_luz=1e12))
     r_cla = resumen(c, simular(c))
-    print(f"Límite clásico | c=1e10: {r_lim['E_final_MeV']:.3f} MeV, {r_lim['vueltas']:.1f} vueltas"
+    print(f"Límite clásico | c=1e12: {r_lim['E_final_MeV']:.3f} MeV, {r_lim['vueltas']:.1f} vueltas"
           f" | clásico: {r_cla['E_final_MeV']:.3f} MeV, {r_cla['vueltas']:.1f} vueltas")
 
     # 2. Clásico vs relativista con RF exacta (delta = 0)
