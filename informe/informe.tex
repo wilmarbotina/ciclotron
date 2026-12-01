@@ -1,0 +1,923 @@
+\documentclass[11pt,a4paper]{article}
+
+% =================================================
+% PAQUETES
+% =================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish]{babel}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue!50!black,
+    citecolor=blue!50!black,
+    urlcolor=blue!50!black
+]{hyperref}
+
+\usepackage[section]{placeins}
+
+% =================================================
+% CONFIGURACIÓN
+% =================================================
+
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+
+\graphicspath{{figuras/}}
+
+\captionsetup{
+    font=small,
+    labelfont=bf
+}
+
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+
+% =================================================
+% MACROS
+% =================================================
+
+\newcommand{\verificar}[1]{\textcolor{red}{\textbf{[#1]}}}
+\newcommand{\cant}[2]{\ensuremath{#1\,\mathrm{#2}}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\dd}{\mathrm{d}}
+
+% =================================================
+% DOCUMENTO
+% =================================================
+
+\begin{document}
+
+% =================================================
+% PORTADA
+% =================================================
+
+\begin{titlepage}
+
+\begin{center}
+
+\vspace*{0.8cm}
+
+{\Large\textbf{UNIVERSIDAD DE NARIÑO}\par}
+
+\vspace{0.3cm}
+
+{\large Departamento de Física\par}
+
+\vspace{1cm}
+
+% Logo institucional (si dispones de él)
+% \includegraphics[width=3cm]{logo_udenar.png}
+
+\vspace{1.5cm}
+
+{\Large\bfseries
+SIMULACIÓN NUMÉRICA DE UN CICLOTRÓN
+\par}
+
+\vspace{0.5cm}
+
+{\large
+Aceleración, sincronismo de fase, efectos relativistas
+y ciclotrón isócrono
+\par}
+
+\vspace{1cm}
+
+{\large\textbf{Proyecto 18}\par}
+
+{\normalsize
+Herramientas Computacionales para la Física
+\par}
+
+\vspace{1.8cm}
+
+{\large\textbf{Presentado por:}\par}
+
+\vspace{0.5cm}
+
+{\normalsize
+Wilmar Esteban Botina Jojoa\\
+Esteban Rodrigo Enriquez Muñoz\\
+Andrea Jimena Coral Jojoa\\
+Hayber Adrian Erazo Alvear
+\par}
+
+\vspace{1.5cm}
+
+{\large\textbf{Docente:}\par}
+
+{\normalsize
+Jaime A. Betancourt
+\par}
+
+\vspace{0.5cm}
+
+{\normalsize
+Proyectos avanzados con Python
+\par}
+
+\vfill
+
+{\large
+Pasto, Nariño\\
+Noviembre de 2026
+\par}
+
+\end{center}
+
+\end{titlepage}
+
+% =================================================
+% CONTENIDO DEL INFORME
+% =================================================
+
+\begin{abstract}
+Se desarrolla en Python una simulación del movimiento de una partícula cargada en un ciclotrón: un campo magnético uniforme curva la trayectoria y un campo eléctrico oscilante, localizado en el hueco entre las ``des'', acelera la partícula en cada cruce. La dinámica se integra con el algoritmo de Boris, en sus versiones clásica y relativista. El código se valida comprobando que la energía se conserva a precisión de máquina cuando no hay campo eléctrico, que el error del radio de la órbita decrece como $\Delta t^{2}$ (pendiente $-2.00$ en escala logarítmica) y que el periodo no depende de la energía. Con un protón en $B=\cant{1}{T}$, $V_0=\cant{50}{kV}$ y radio máximo $R=\cant{0.5}{m}$ se obtiene una energía final de $\cant{11.35}{MeV}$ en 117.5 vueltas, frente a $\cant{11.97}{MeV}$ de la estimación ideal. Se estudian la fase de la radiofrecuencia, el desajuste de su frecuencia, el uso de deuterones y partículas alfa y la corrección relativista, que impide que el protón alcance el borde con la radiofrecuencia exacta. Se compara la energía máxima del ciclotrón de campo uniforme con una estimación analítica basada en el deslizamiento de fase hasta $90^{\circ}$: la simulación reproduce la ley $\sqrt{V_0}$ (pendiente $0.51$) y queda entre $0.90$ y $0.94$ de la estimación para $V_0\ge\cant{50}{kV}$. El registro de la fase en cada cruce del hueco confirma que la fase se desliza $360^{\circ}\delta$ por vuelta, que el primer máximo de energía ocurre a $90^{\circ}$ y que la asimetría observada en el desajuste de frecuencia se debe a los relanzamientos del protón tras frenarse. Finalmente, un campo magnético isócrono mantiene la fase constante y permite acelerar hasta el borde. Se discuten las incertidumbres numéricas, en particular la sensibilidad del número de vueltas, y las limitaciones del modelo.
+\end{abstract}
+\newpage
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introducción}
+% =====================================================================
+Los aceleradores de partículas son una de las herramientas centrales de la física moderna, tanto en la investigación básica como en aplicaciones médicas e industriales. El ciclotrón, propuesto y construido por Lawrence y Livingston a comienzos de la década de 1930~\cite{lawrence1932}, fue el primer acelerador circular de uso práctico y sigue siendo la base de muchos equipos actuales, por ejemplo los que producen protones para radiofármacos y radioterapia. Su idea central es elegante: un campo magnético uniforme obliga a la partícula a describir círculos, y un campo eléctrico alterno, sincronizado con ese giro, le entrega un pequeño aumento de energía en cada paso por el hueco entre dos electrodos huecos en forma de ``D''. Como el periodo de giro de una partícula no relativista no depende de su velocidad, la misma frecuencia sirve durante toda la aceleración.
+
+Este trabajo desarrolla el Proyecto~18 de la guía de proyectos de física computacional con Python~\cite{betancourt2026}: la simulación de un ciclotrón. El objetivo no es solo escribir un programa, sino producir un pequeño trabajo científico reproducible, con fundamento físico, modelo matemático, implementación, validación, resultados, análisis de incertidumbre y conclusiones. Como referencia de planteamiento se ha tenido presente el borrador del proyecto preparado por el profesor del curso~\cite{borrador}, de donde provienen la comparación con la estimación analítica del límite energético y el estudio del ciclotrón isócrono; el código y los resultados de este informe son propios.
+
+Además del caso base, el estudio responde preguntas que surgen de forma natural al simular la máquina: ¿qué tan precisa debe ser la frecuencia de la radiofrecuencia?, ¿qué ocurre con otras partículas en la misma máquina?, ¿por qué los ciclotrones clásicos tienen un límite de energía y cómo depende del voltaje?, y ¿cómo se evita ese límite con un campo isócrono?
+
+
+% =====================================================================
+\section{Objetivos}
+\label{sec:objetivos}
+% =====================================================================
+\subsection{Objetivo general}
+
+Simular el comportamiento físico de un ciclotrón mediante herramientas computacionales en Python, considerando los efectos del campo magnético, la radiofrecuencia y las correcciones relativistas en la aceleración de partículas cargadas.
+
+\subsection{Objetivos específicos}
+\begin{enumerate}[nosep]
+  \item Implementar un modelo computacional del ciclotrón mediante el algoritmo de Boris para la descripción del movimiento de partículas cargadas bajo la acción de campos eléctricos y magnéticos.
+  \item Evaluar la aplicabilidad del modelo en una configuración de ciclotrón médico mediante el estudio de la aceleración de distintas partículas y la producción de flúor-18 para aplicaciones PET.
+  
+  \item Caracterizar el comportamiento dinámico de las partículas aceleradas mediante el análisis de sus trayectorias, energía, sincronismo de fase y efectos relativistas en configuraciones de campo magnético uniforme e isócrono.
+  
+  \item Validar el simulador mediante pruebas de conservación de energía, convergencia numérica y comparación con las predicciones teóricas del movimiento ciclotrónico.
+  
+\end{enumerate}
+
+% =====================================================================
+\section{Fundamento físico}
+\label{sec:fundamento}
+% =====================================================================
+Las ecuaciones de esta sección son resultados estándar de la física de aceleradores y del electromagnetismo clásico ~\cite { jackson1999,wilson2001,wiedemann2015}, salvo la deducción del límite energético de la Sección~\ref{sec:limite}, que sigue el planteamiento del borrador de referencia~\cite{borrador}.
+
+\subsection{Fuerza de Lorentz y movimiento en un campo magnético uniforme}
+Una partícula de carga $q$ y masa en reposo $m$, en presencia de un campo eléctrico $\vect{E}$ y uno magnético $\vect{B}$, obedece
+\begin{equation}
+  \frac{\dd\vect{p}}{\dd t} = q\left(\vect{E} + \vect{v}\times\vect{B}\right),
+  \qquad \vect{p} = \gamma m \vect{v},
+  \label{eq:lorentz}
+\end{equation}
+con $\gamma = (1-v^{2}/c^{2})^{-1/2}$. La fuerza magnética es perpendicular a la velocidad y, por tanto, no realiza trabajo: en ausencia de campo eléctrico el módulo de la velocidad y la energía cinética se conservan. Si $\vect{B}$ es uniforme y $\vect{v}\perp\vect{B}$, la trayectoria es una circunferencia. Igualando la fuerza magnética a la fuerza centrípeta en el régimen no relativista, $mv^{2}/r = qvB$, se obtiene
+\begin{equation}
+  r = \frac{mv}{qB} = \frac{p}{qB},
+  \qquad
+  \omega_c = \frac{v}{r} = \frac{qB}{m},
+  \qquad
+  T = \frac{2\pi}{\omega_c} = \frac{2\pi m}{qB}.
+  \label{eq:ciclotron}
+\end{equation}
+La frecuencia ciclotrón $\omega_c$ y el periodo $T$ \emph{no dependen de la velocidad}: partículas más rápidas describen círculos más grandes, pero tardan lo mismo en recorrerlos. Esta propiedad, llamada isocronismo, es la base del ciclotrón. Para un protón en $B=\cant{1}{T}$ resulta $T\simeq\cant{65.59}{ns}$ ($f_c\simeq\cant{15.24}{MHz}$), y un protón de $\cant{1}{MeV}$ describe una órbita de radio $r\simeq\cant{14.45}{cm}$.
+
+\subsection{Principio de funcionamiento del ciclotrón}
+La máquina consta de dos electrodos semicirculares (las ``des'') separados por un pequeño hueco, inmersos en el campo magnético. Entre ellos se aplica una diferencia de potencial alterna de amplitud $V_0$ y frecuencia angular $\omega_{\mathrm{RF}}$. Dentro de cada ``D'' no hay campo eléctrico y la partícula solo gira; solo al cruzar el hueco recibe energía. Si la partícula atraviesa el hueco con tan poca duración que el campo apenas cambia durante el cruce, la ganancia de energía en un cruce es
+\begin{equation}
+  \Delta E = q\int E_x\,\dd x \simeq qV_0\cos\Phi,
+  \label{eq:ganancia}
+\end{equation}
+donde $\Phi=\omega_{\mathrm{RF}}t_c+\varphi$ es la fase de la radiofrecuencia en el instante del cruce y $\varphi$ su fase inicial. Hay dos cruces por vuelta y, cuando se cumple la condición de sincronismo $\omega_{\mathrm{RF}}=\omega_c$, el campo invierte su signo exactamente cuando la partícula cambia de sentido de cruce, de modo que cada cruce acelera. Con fase constante, tras $N$ vueltas,
+\begin{equation}
+  E_N = E_0 + 2N\,qV_0\cos\Phi .
+  \label{eq:EN}
+\end{equation}
+Como $r=\sqrt{2mE}/(qB)$, el radio crece como $\sqrt{N}$ y la trayectoria es una espiral. Si las des tienen radio $R$, la partícula alcanza el borde con $r\simeq R$ y su energía máxima es
+\begin{equation}
+  E_{\max} = \frac{(qBR)^{2}}{2m},
+  \label{eq:Emax}
+\end{equation}
+que para un protón equivale a $E_{\max}\simeq 47.9\,B^{2}R^{2}\ \mathrm{MeV}$ con $B$ en tesla y $R$ en metros. Con $B=\cant{1}{T}$ y $R=\cant{0.5}{m}$ resulta $\cant{11.97}{MeV}$, y con $V_0=\cant{50}{kV}$ el número ideal de vueltas es $N\simeq E_{\max}/(2qV_0)\simeq 120$. Notemos que $E_{\max}$ no depende de $V_0$: el voltaje solo determina cuántas vueltas se necesitan.
+
+\subsection{Sincronismo de fase y desajuste de frecuencia}
+Si la radiofrecuencia no coincide exactamente con la frecuencia ciclotrón, se define el desajuste relativo $\delta$ mediante $\omega_{\mathrm{RF}}=\omega_c(1+\delta)$. Para describir la fase con que la partícula cruza el hueco se usa la fase $\psi$ \emph{referida al pico de aceleración}: $\psi=0$ significa que el campo acelera al máximo en el sentido en que la partícula cruza (hacia $+x$ o hacia $-x$); si $|\psi|<90^{\circ}$ el campo acelera, y si $|\psi|>90^{\circ}$ frena. En esa convención la Ec.~\eqref{eq:ganancia} se escribe $\Delta E\simeq qV_0\cos\psi$.
+
+Como cada cruce ocurre aproximadamente medio periodo ciclotrón después del anterior, la fase se desliza $\pi\delta$ entre cruces consecutivos y, por vuelta (dos cruces),
+\begin{equation}
+  \psi(n)\simeq\psi_0+2\pi\,\delta\,n
+  \qquad\left(\text{es decir, }360^{\circ}\,\delta\ \text{por vuelta}\right),
+  \label{eq:deslizamiento}
+\end{equation}
+con $\psi_0$ la fase en las primeras vueltas. La partícula se acelera mientras $|\psi|<90^{\circ}$. Por tanto el número de vueltas hasta el primer máximo de energía es, aproximadamente,
+\begin{equation}
+  N_1\simeq\frac{90^{\circ}-\psi_0}{360^{\circ}\,\delta}\ (\delta>0),
+  \qquad
+  N_1\simeq\frac{90^{\circ}+\psi_0}{360^{\circ}\,|\delta|}\ (\delta<0).
+  \label{eq:ventana}
+\end{equation}
+Si $\psi_0\neq0$ la ventana es distinta según el signo de $\delta$.
+
+\subsection{Efectos relativistas}
+Cuando la energía cinética deja de ser despreciable frente a la energía en reposo $mc^{2}$, la relación entre momento y velocidad cambia y la frecuencia de giro depende de la energía~\cite{jackson1999,wilson2001}:
+\begin{equation}
+  r=\frac{p}{qB},\qquad
+  \omega_c(E)=\frac{qB}{\gamma m},\qquad
+  T(E)=\frac{2\pi\gamma m}{qB},\qquad
+  E_k=(\gamma-1)\,mc^{2}.
+  \label{eq:relativista}
+\end{equation}
+Una partícula que alcanza el radio $R$ tiene $p=qBR$, y su energía cinética es
+\begin{equation}
+  E_k = \sqrt{(qBRc)^{2}+(mc^{2})^{2}}-mc^{2}.
+  \label{eq:Emax_rel}
+\end{equation}
+Para el protón ($mc^{2}\simeq\cant{938.27}{MeV}$), a $\cant{12}{MeV}$ se tiene $\gamma-1\simeq 1.3\,\%$. Como la partícula gira cada vez más despacio mientras la radiofrecuencia mantiene su frecuencia, el desajuste efectivo crece con la energía:
+\begin{equation}
+  \delta_{\mathrm{ef}}(E)=\frac{\omega_{\mathrm{RF}}}{\omega_c(E)}-1=\gamma(1+\delta)-1\simeq\delta+(\gamma-1).
+  \label{eq:delta_ef}
+\end{equation}
+Esto produce un deslizamiento de fase acumulado que limita la energía alcanzable con un ciclotrón de campo y frecuencia fijos. Las soluciones técnicas conocidas son el ciclotrón isócrono, que aumenta el campo con el radio (Sección~\ref{sec:isocrono_teoria}), y el sincrociclotrón, que reduce la frecuencia de la radiofrecuencia a medida que la partícula gana energía~\cite{wilson2001,wiedemann2015}. Si la energía crece aproximadamente de forma lineal en el tiempo, el valor medio de $\gamma-1$ durante la aceleración es la mitad de su valor final; un desajuste inicial negativo $\delta\simeq-(\gamma_f-1)/2$ debería por tanto compensar, en promedio, el efecto relativista. Con $\gamma_f-1\simeq 1.2\,\%$ (para $\simeq\cant{11.4}{MeV}$) esta estimación da $\delta\simeq-0.6\,\%$.
+
+\subsection{Límite energético del ciclotrón de campo uniforme}
+\label{sec:limite}
+Con $\delta=0$, el deslizamiento de fase por vuelta es $2\pi(\gamma-1)$ (la radiofrecuencia gira $\gamma$ veces más rápido que el protón) y la ganancia por vuelta es $2qV_0\cos\psi$:
+\begin{equation}
+  \frac{\dd\psi}{\dd n}=2\pi(\gamma-1),
+  \qquad
+  \frac{\dd\gamma}{\dd n}=\frac{2qV_0}{mc^{2}}\cos\psi .
+\end{equation}
+Dividiendo ambas ecuaciones se obtiene $\cos\psi\,\dd\psi=\pi\,(mc^{2}/qV_0)(\gamma-1)\,\dd\gamma$, que se integra desde $(\gamma=1,\ \psi_0)$:
+\begin{equation}
+  \sin\psi-\sin\psi_0=\frac{\pi\,mc^{2}}{2\,qV_0}\,(\gamma-1)^{2}.
+  \label{eq:sinpsi}
+\end{equation}
+La aceleración se anula cuando $\psi=90^{\circ}$. Para $\psi_0=0$ esto da
+\begin{equation}
+  \gamma-1=\sqrt{\frac{2V_0}{\pi\,mc^{2}}},
+  \qquad
+  T_{\max}=(\gamma-1)\,mc^{2}\ \propto\ \sqrt{V_0},
+  \label{eq:Tmax}
+\end{equation}
+con $V_0$ en MV y $mc^{2}$ en MeV. Este límite \emph{no depende de $B$ ni de $R$}. Si la fase inicial es $\psi_0\neq0$ el resultado se multiplica por $\sqrt{1-\sin\psi_0}$. Para $V_0=\cant{50}{kV}$, la Ec.~\eqref{eq:Tmax} da $T_{\max}\simeq\cant{5.46}{MeV}$.
+
+\subsection{Ciclotrón isócrono}
+\label{sec:isocrono_teoria}
+Si el campo magnético crece con el radio como
+\begin{equation}
+  B(r)=\gamma(r)\,B_0=\frac{B_0}{\sqrt{1-(\omega_0 r/c)^{2}}},
+  \qquad \omega_0=\frac{qB_0}{m},
+  \label{eq:Biso}
+\end{equation}
+la frecuencia de giro $\omega_c=qB/(\gamma m)$ permanece constante e igual a $\omega_0$ para toda energía, de modo que la fase de la radiofrecuencia no se desliza~\cite{wilson2001,wiedemann2015}. La energía cinética de extracción en $r=R$ se obtiene de la Ec.~\eqref{eq:Emax_rel} con $B(R)$ en lugar de $B_0$. Un campo que crece con el radio desenfoca verticalmente a las partículas, y en los ciclotrones isócronos reales se corrige con sectores en el campo~\cite{wilson2001}; este efecto no se modela aquí.
+
+\subsection{Otras partículas}
+De las ecuaciones~\eqref{eq:ciclotron}, \eqref{eq:ganancia} y~\eqref{eq:Emax} se deducen las leyes de escala con $q$ y $m$ para campos y geometría fijos: $T\propto m/q$; la ganancia por vuelta es proporcional a $q$; y $E_{\max}\propto q^{2}/m$. Respecto al protón, un deuterón ($q=e$, $m\simeq2m_p$) tiene un periodo doble y la mitad de energía máxima; una partícula alfa ($q=2e$, $m\simeq4m_p$) tiene periodo doble, el doble de ganancia por vuelta y una energía máxima casi igual a la del protón, ya que $q^{2}/m$ es casi el mismo.
+
+\subsection{Aplicación en física médica y régimen leptónico ($e^-$, $\mu^+$)}
+En medicina nuclear, los ciclotrones compactos hospitalarios (como la arquitectura \textit{IBA Cyclone 18/9}, con campo magnético $B_0 = 1{,}5\text{ T}$, radio de extracción $R_{\text{ext}} = 0{,}50\text{ m}$, electrodos ``des'' de cobre libre de oxígeno OFHC y brecha $g = 2\text{ cm}$) se emplean para producir radioisótopos emisores de positrones destinados a tomografía por emisión de positrones (PET). La reacción nuclear principal utiliza protones acelerados sobre un blanco líquido de agua enriquecida ($\text{H}_2{}^{18}\text{O}$) para sintetizar Flúor-18 ($T_{1/2} = 109{,}77\text{ min}$):
+\begin{equation}
+    {}^{18}\text{O} + p \longrightarrow {}^{18}\text{F} + n \qquad (E_{\text{umbral}} = 2{,}57\text{ MeV}).
+\end{equation}
+Para una corriente de haz $I$ y un tiempo de irradiación $t_{\text{irr}}$, la actividad producida al final del bombardeo (\textit{End of Bombardment}, EOB) viene dada por:
+\begin{equation}
+    A(t_{\text{irr}}) = I \cdot Y_{\text{sat}}(E) \left(1 - e^{-\lambda t_{\text{irr}}}\right), \qquad \lambda = \frac{\ln 2}{T_{1/2}},
+\end{equation}
+donde $Y_{\text{sat}}(E)$ es el rendimiento de saturación del blanco grueso dependiente de la energía de extracción del protón.
+
+Al evaluar leptones en la misma geometría ($e^-$ con $m_0 = 0{,}511\text{ MeV}/c^2$ y $\mu^+$ con $m_0 = 105{,}66\text{ MeV}/c^2$), la relación carga-masa ($q/m_0$) su orden de magnitud es mayor que la del protón. En consecuencia, un único cruce por la brecha de voltaje $V_0 = 50\text{ kV}$ incrementa de inmediato el factor relativista $\gamma = 1 + K/(m_0 c^2)$, provocando un deslizamiento de fase abrupto $\Delta\psi = 2\pi(\gamma - 1)$ que impide su aceleración sostenida en un ciclotrón de frecuencia fija.
+
+% =====================================================================
+\section{Modelo matemático}
+\label{sec:modelo}
+% =====================================================================
+\subsection{Geometría, campos y ecuaciones de movimiento}
+Se considera el movimiento de una única partícula en el plano $(x,y)$. El campo magnético es uniforme, $\vect{B}=B\,\hat{\vect{z}}$ (salvo en el estudio isócrono, Sección~\ref{sec:res_iso}). El hueco entre las des es la franja $|x|<g/2$, donde actúa un campo eléctrico dirigido según $x$ y oscilante:
+\begin{equation}
+  E_x(x,t)=
+  \begin{cases}
+    \dfrac{V_0}{g}\cos\!\left(\omega_{\mathrm{RF}}\,t+\varphi\right), & |x|<g/2,\\[1ex]
+    0, & |x|\ge g/2,
+  \end{cases}
+  \qquad \omega_{\mathrm{RF}}=\omega_c(1+\delta).
+  \label{eq:campoE}
+\end{equation}
+En el caso no relativista, las ecuaciones de movimiento son
+\begin{equation}
+  \frac{\dd v_x}{\dd t}=\frac{q}{m}\left(E_x + B\,v_y\right),
+  \qquad
+  \frac{\dd v_y}{\dd t}=-\frac{q}{m}\,B\,v_x,
+  \qquad
+  \frac{\dd x}{\dd t}=v_x,\quad \frac{\dd y}{\dd t}=v_y .
+  \label{eq:movimiento}
+\end{equation}
+En el caso relativista se integra la variable $\vect{u}=\gamma\vect{v}$, con $\gamma=\sqrt{1+u^{2}/c^{2}}$:
+\begin{equation}
+  \frac{\dd \vect{u}}{\dd t}=\frac{q}{m}\left(\vect{E}+\frac{\vect{u}}{\gamma}\times\vect{B}\right),
+  \qquad
+  \frac{\dd \vect{x}}{\dd t}=\frac{\vect{u}}{\gamma}.
+  \label{eq:movimiento_rel}
+\end{equation}
+
+\subsection{Condiciones iniciales y de parada}
+La partícula parte del origen, en reposo, en el instante $t=0$. La simulación termina cuando la partícula alcanza el radio máximo, $\sqrt{x^{2}+y^{2}}\ge R$, o, si esto no ocurre, tras 500 periodos ciclotrón (1000 en el estudio isócrono). En los estudios del límite energético (Secciones~\ref{sec:res_voltaje} y~\ref{sec:res_fase}) se toma $R=\cant{50}{m}$, para que la partícula no se extraiga y pueda perder el sincronismo. Los parámetros por defecto se resumen en la Tabla~\ref{tab:parametros}.
+
+\begin{table}[H]
+\centering
+\caption{Parámetros por defecto de la simulación.}
+\label{tab:parametros}
+\begin{tabular}{lcl}
+\toprule
+Parámetro & Valor & Significado\\
+\midrule
+$B$ & \cant{1.0}{T} & Campo magnético\\
+$V_0$ & \cant{50}{kV} & Amplitud del voltaje entre las des\\
+$g$ & \cant{1}{cm} & Ancho del hueco\\
+$R$ & \cant{0.5}{m} & Radio máximo de las des\\
+$\varphi$ & 0 & Fase inicial de la radiofrecuencia\\
+$\delta$ & 0 & Desajuste relativo de frecuencia\\
+$N$ & 800 & Pasos de tiempo por periodo $T$\\
+Partícula & protón & $q=e$, $m=m_p$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El estudio isócrono usa una configuración distinta, $B_0=\cant{1.5}{T}$ y $R=\cant{0.75}{m}$ (con $V_0=\cant{50}{kV}$), porque con los parámetros por defecto el efecto del campo isócrono es muy pequeño (la energía teórica de extracción pasa solo de $11.90$ a $\cant{12.2}{MeV}$). Esa configuración coincide con la del borrador de referencia~\cite{borrador}.
+
+\subsection{Hipótesis del modelo}
+\begin{description}[leftmargin=2.2em,style=nextline]
+
+\begin{itemize}
+
+    \item \textbf{H1.} El movimiento de la partícula se considera bidimensional y restringido al plano medio del ciclotrón, despreciando el movimiento vertical y los efectos de focalización axial ~\cite{Jackson1999,wiedemann2015}.
+
+    \item \textbf{H2.} Se consideran campos electromagnéticos idealizados: el campo magnético es estático y uniforme en el modelo convencional, mientras que el campo eléctrico se restringe a la región de aceleración. Las variaciones radiales del campo magnético se incorporan únicamente en el estudio del campo  ~\cite{wilson2001,wiedemann2015}.
+
+    \item \textbf{H3.} La dinámica se estudia para una única partícula cargada, inicialmente en reposo en el centro de la región de aceleración. Se desprecian las interacciones entre partículas, las pérdidas por radiación y las colisiones con el gas residual \cite{Jackson1999,birdsall1991}.
+
+    \item \textbf{H4.} El comportamiento de la partícula se describe mediante los modelos clásico y relativista, y su evolución temporal se obtiene mediante integración numérica de las ecuaciones de movimiento utilizando el método de Boris~\cite{boris1970,birdsall1991}.
+
+\end{itemize}
+\end{description}
+
+% =====================================================================
+\section{Método numérico}
+\label{sec:metodo}
+% =====================================================================
+\subsection{Integrador de Boris}
+Las ecuaciones de movimiento se integran con el algoritmo de Boris~\cite{boris1970,birdsall1991}, el método estándar para partículas cargadas en campos electromagnéticos. Su idea es separar el efecto del campo eléctrico (dos ``patadas'' de medio paso) del efecto del campo magnético (una rotación exacta del vector velocidad). Para un paso $\Delta t$, partiendo de $(\vect{x}_n,\vect{v}_n,t_n)$ y con $\tau=qB\,\Delta t/(2m)$ y $s=2\tau/(1+\tau^{2})$, la implementación realiza:
+\begin{align}
+  v_x^{-} &= v_{x,n}+\frac{q}{2m}E_x\!\left(x_n,t_n+\tfrac{\Delta t}{2}\right)\Delta t,
+  \qquad v_y^{-}=v_{y,n},\\
+  v_x' &= v_x^{-}+\tau v_y^{-},\qquad v_y'=v_y^{-}-\tau v_x^{-},\\
+  v_x^{+} &= v_x^{-}+s\,v_y',\qquad v_y^{+}=v_y^{-}-s\,v_x',\\
+  v_{x,n+1} &= v_x^{+}+\frac{q}{2m}E_x\!\left(x_n,t_n+\tfrac{\Delta t}{2}\right)\Delta t,
+  \qquad v_{y,n+1}=v_y^{+},\\
+  \vect{x}_{n+1} &= \vect{x}_n+\vect{v}_{n+1}\,\Delta t,\qquad t_{n+1}=t_n+\Delta t .
+\end{align}
+Las velocidades se interpretan como evaluadas en instantes semienteros (esquema de salto de rana escalonado). Dos propiedades de este esquema son relevantes para el trabajo. La primera es que la rotación conserva exactamente el módulo de la velocidad, de modo que con $E=0$ la energía se conserva salvo errores de redondeo. La segunda es que la rotación avanza un ángulo $\theta=2\arctan\tau$ en lugar del ángulo exacto $\omega_c\Delta t$; desarrollando,
+\begin{equation}
+  \theta=\omega_c\Delta t\left[1-\frac{(\omega_c\Delta t)^{2}}{12}+\dots\right],
+  \label{eq:error_fase}
+\end{equation}
+por lo que el periodo numérico es mayor que el exacto en un factor relativo $(\omega_c\Delta t)^{2}/12=(2\pi/N)^{2}/12$, del orden $\Delta t^{2}$. Con $N=400$ pasos por periodo esto vale $2.06\times10^{-5}$.
+
+\subsection{Versión relativista y campo isócrono}
+En la versión relativista se evoluciona $\vect{u}=\gamma\vect{v}$. Tras la primera patada eléctrica se calcula $\gamma^{-}=\sqrt{1+|\vect{u}^{-}|^{2}/c^{2}}$ y el parámetro de rotación pasa a ser $\tau=qB\,\Delta t/(2\gamma^{-}m)$, es decir, la rotación usa $\omega_c/\gamma$. Tras la segunda patada se recalcula $\gamma$ y la posición se actualiza con $\vect{x}_{n+1}=\vect{x}_n+(\vect{u}_{n+1}/\gamma_{n+1})\Delta t$. En el límite $c\to\infty$ se recupera el esquema clásico, lo que se usa como prueba de validación en la Sección~\ref{sec:val_rel}.
+
+En el estudio isócrono el único cambio es que, al inicio de cada paso, el campo $B$ se evalúa en la posición actual de la partícula mediante la Ec.~\eqref{eq:Biso}, y ese valor entra en $\tau$.
+
+\subsection{Elección del paso de tiempo}
+El paso se expresa como una fracción del periodo, $\Delta t=T/N$. Con $N=200$ un protón de unos $\cant{5}{MeV}$ avanza $v\Delta t\approx\cant{1}{cm}$ por paso, comparable al ancho del hueco, de modo que en algunos cruces el paso ``salta'' el hueco sin sentir el campo (se verá en la Sección~\ref{sec:conv_dt}). Con $N=800$ el avance por paso a $\cant{11}{MeV}$ es de $\simeq\cant{4}{mm}$, es decir, solo unos 2--3 pasos dentro del hueco. Por ello los barridos se realizan con $N=800$ y se reportan comparaciones con $N=3200$ para estimar la incertidumbre numérica.
+
+\subsection{Registro de la fase en cada cruce}
+\label{sec:met_cruces}
+Se considera que ocurre un cruce cada vez que la partícula sale del hueco, es decir, cuando $|x|$ pasa de ser menor que $g/2$ a ser mayor o igual. Para cada cruce se registran el instante $t_k$, la energía, la distancia al origen y la fase referida al pico de aceleración (Sección~\ref{sec:fundamento}): $\psi_k=\omega_{\mathrm{RF}}t_k+\varphi$ si la partícula sale por $x>0$ y $\psi_k=\omega_{\mathrm{RF}}t_k+\varphi-\pi$ si sale por $x<0$, reducida al intervalo $(-180^{\circ},180^{\circ}]$. La fase se mide en el instante de salida del hueco y no en su centro, lo que introduce un desfase igual a la mitad del tiempo de tránsito: unos $2^{\circ}$ a $\cant{1}{MeV}$ y bastante más a baja energía (en el primer cruce, a $\cant{0.02}{MeV}$, es del orden de $14^{\circ}$). Por eso los valores de $\psi_0$ medidos pueden sobrestimar en unos grados la fase en el centro del hueco.
+
+\subsection{Criterio del primer máximo de energía}
+Para comparar con el límite analítico se busca el \emph{primer} máximo de la energía. Se da por alcanzado cuando la energía cae más de $10\,qV_0$ (unas 5 vueltas de ganancia) por debajo del máximo acumulado, lo que indica pérdida de sincronismo. El umbral es una elección nuestra, y no se ha estudiado cuánto influye su valor.
+
+% =====================================================================
+\section{Implementación computacional}
+\label{sec:implementacion}
+% =====================================================================
+El código está escrito en Python~3.12 con NumPy~2.5, SciPy~1.18, Matplotlib~3.11 y Pandas~3.1, y se desarrolló en Linux (Ubuntu) con prototipado en JupyterLab. El integrador es propio y no depende de SciPy. El proyecto sigue la estructura recomendada en la guía, que separa código, datos, figuras y documentación:
+\begin{itemize}[nosep]
+  \item \texttt{src/modelo.py}: constantes físicas y la clase \texttt{Ciclotron}, que agrupa los parámetros y define el campo eléctrico, el periodo y la energía teórica.
+  \item \texttt{src/simulacion.py}: integrador de Boris, barrido de fase y escritura de resultados en CSV.
+  \item \texttt{src/graficas.py}: lectura de los CSV y generación de figuras en PNG y PDF.
+  \item \texttt{src/validacion.py}: pruebas de validación (energía, convergencia, periodo).
+  \item \texttt{src/estudios.py}: desajuste de frecuencia y comparación de partículas.
+  \item \texttt{src/relativista.py}: integrador relativista y estudios asociados.
+  \item \texttt{src/barrido\_voltaje.py}: límite energético frente al voltaje y comparación con la estimación analítica.
+  \item \texttt{src/cruces.py}: registro de la fase de la radiofrecuencia en cada cruce.
+  \item \texttt{src/isocrono.py}: ciclotrón isócrono frente a campo uniforme.
+  \item \texttt{resultados/} y \texttt{figuras/}: tablas CSV y figuras generadas.
+\end{itemize}
+El núcleo del integrador clásico es el siguiente bucle, que realiza la secuencia de la Sección~\ref{sec:metodo}:
+{\small
+\begin{verbatim}
+for _ in range(max_periodos * pasos_por_periodo):
+    Ex = c.campo_E(x, t + dt / 2)
+    vx += c.q * Ex / c.m * dt / 2          # medio paso electrico
+    vxp = vx + vy * tb                     # rotacion magnetica
+    vyp = vy - vx * tb
+    vx, vy = vx + vyp * s, vy - vxp * s
+    vx += c.q * Ex / c.m * dt / 2          # medio paso electrico
+    x += vx * dt; y += vy * dt; t += dt
+    if np.hypot(x, y) >= c.R: break
+\end{verbatim}
+}
+El programa es determinista: no usa números aleatorios, de modo que cada ejecución reproduce exactamente los mismos CSV y figuras. Los resultados se guardan separados del código, y las figuras se leen de esos archivos, lo que permite rehacer una gráfica sin volver a simular.
+
+% =====================================================================
+\section{Resultados}
+\label{sec:resultados}
+% =====================================================================
+Todos los resultados de esta sección son obtenidos con el código descrito, con los parámetros de la Tabla~\ref{tab:parametros} salvo que se indique lo contrario.
+
+\subsection{Validación del integrador}
+La validación se realiza con la partícula en campo magnético solo ($V_0=0$), donde existen soluciones analíticas.
+
+\paragraph{Conservación de la energía.} Un protón de $\cant{1}{MeV}$ con $N=200$ se sigue durante 50 periodos. La variación relativa máxima de la energía es $7.3\times10^{-15}$, es decir, precisión de máquina (Figura~\ref{fig:energia}). Esto confirma que la rotación magnética no realiza trabajo, como exige la teoría.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\linewidth]{figura_03_conservacion_energia.pdf}
+\caption{Variación relativa de la energía de un protón de $\cant{1}{MeV}$ en campo magnético solo, durante 50 periodos ($N=200$).}
+\label{fig:energia}
+\end{figure}
+
+\paragraph{Orden de convergencia.} Se mide el error relativo máximo del radio respecto al radio teórico $r=mv/(qB)$ para $N$ entre 50 y 800 pasos por periodo (Tabla~\ref{tab:convergencia} y Figura~\ref{fig:convergencia}). El error se divide por 4 cada vez que $N$ se duplica y el ajuste en escala logarítmica da una pendiente de $-2.00$: el integrador es de segundo orden en $\Delta t$.
+
+\begin{table}[H]
+\centering
+\caption{Error relativo máximo del radio de la órbita libre frente al número de pasos por periodo.}
+\label{tab:convergencia}
+\begin{tabular}{rc}
+\toprule
+$N$ & Error relativo del radio\\
+\midrule
+50 & $3.29\times10^{-3}$\\
+100 & $8.22\times10^{-4}$\\
+200 & $2.06\times10^{-4}$\\
+400 & $5.14\times10^{-5}$\\
+800 & $1.29\times10^{-5}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{figura_04_convergencia_boris.pdf}
+\caption{Convergencia del integrador de Boris: el error del radio decrece con pendiente $-2$.}
+\label{fig:convergencia}
+\end{figure}
+
+Una observación metodológica: al principio el radio se comparó con una circunferencia centrada en la posición nominal $(0,-r)$ y el error aparente fue $1.6\times10^{-2}$ para $N=200$. Ese valor coincide con $\pi/N\simeq1.57\times10^{-2}$ y corresponde a un desplazamiento del centro de la órbita por el escalonamiento de velocidad y posición, no a un error del integrador. Al medir el radio respecto al centro real de la órbita (el promedio sobre periodos completos) el error baja a $2.1\times10^{-4}$.
+
+\paragraph{Independencia del periodo respecto a la energía.} El periodo, medido a partir de los cruces ascendentes de $x=0$, es $\cant{65.5958}{ns}$ para energías de $0.1$, $1$, $5$ y $\cant{10}{MeV}$ (Tabla~\ref{tab:periodo}). La diferencia con el periodo teórico, $\cant{65.5945}{ns}$, es $2.1\times10^{-5}$ y coincide con el valor $(2\pi/N)^{2}/12=2.06\times10^{-5}$ que predice la Ec.~\eqref{eq:error_fase} para $N=400$, que se atribuye por tanto al error de fase propio del esquema. Confirma el isocronismo de la Ec.~\eqref{eq:ciclotron}.
+
+\begin{table}[H]
+\centering
+\caption{Periodo medido para distintas energías ($N=400$).}
+\label{tab:periodo}
+\begin{tabular}{ccc}
+\toprule
+$E$ (MeV) & $T_{\mathrm{medido}}$ (ns) & Error relativo\\
+\midrule
+0.1 & 65.5958 & $2.1\times10^{-5}$\\
+1.0 & 65.5958 & $2.1\times10^{-5}$\\
+5.0 & 65.5958 & $2.1\times10^{-5}$\\
+10.0 & 65.5958 & $2.1\times10^{-5}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Caso base: espiral y aceleración}
+Con los parámetros por defecto y $N=800$ el protón describe la espiral de la Figura~\ref{fig:espiral}. Alcanza el borde tras 117.5 vueltas con una energía de $\cant{11.35}{MeV}$, algo menor que la estimación $E_{\max}=\cant{11.97}{MeV}$ de la Ec.~\eqref{eq:Emax}. La ganancia media es $\simeq\cant{96.6}{keV}$ por vuelta, cercana al valor ideal $2qV_0=\cant{100}{keV}$. La energía crece en escalones, uno por cada cruce del hueco, y de manera aproximadamente lineal en el tiempo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figura_01_espiral.png}
+\caption{Caso base (protón, $N=800$). Izquierda: trayectoria en espiral; la franja naranja es el hueco. Derecha: energía en función del tiempo y energía teórica en $R$ (línea discontinua).}
+\label{fig:espiral}
+\end{figure}
+
+Sobre la diferencia entre $11.35$ y $\cant{11.97}{MeV}$: la fórmula~\eqref{eq:Emax} supone que la órbita final está centrada en el origen, mientras que en la simulación la partícula sale con un radio de giro algo menor que $R$ (para $N=3200$, $r_{\mathrm{final}}=\cant{48.8}{cm}$). La energía que corresponde a ese radio, $(qBr)^{2}/2m\simeq\cant{11.40}{MeV}$, coincide con la simulada ($\cant{11.42}{MeV}$). Es decir, el resultado es consistente: la partícula toca el borde con una órbita cuyo centro no coincide con el del dispositivo. La causa del desplazamiento de los centros es una hipótesis geométrica: los centros de los semicírculos consecutivos se desplazan a lo largo del hueco porque el radio crece entre cruces, y esto no se ha comprobado de forma independiente.
+
+\subsection{Convergencia en el paso de tiempo del caso acelerado}
+\label{sec:conv_dt}
+Repetimos el caso base con $N=200$, 800 y 3200 pasos por periodo (Tabla~\ref{tab:conv_acel}).
+
+\begin{table}[H]
+\centering
+\caption{Caso base con distinto número de pasos por periodo.}
+\label{tab:conv_acel}
+\begin{tabular}{rccc}
+\toprule
+$N$ & $E_{\mathrm{final}}$ (MeV) & Vueltas & $r_{\text{órbita}}$ final (cm)\\
+\midrule
+200 & 11.23 & 113.5 & 48.4\\
+800 & 11.35 & 117.5 & 48.7\\
+3200 & 11.42 & 116.5 & 48.8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con $N=200$ aparece una meseta en la que la energía deja de crecer en torno a $\cant{6.8}{MeV}$ (entre $4.6$ y $5.2\ \mu$s): el protón salta el hueco sin sentir el campo en varios cruces seguidos, porque el avance por paso iguala el ancho del hueco. La meseta desaparece con $N\ge800$. La energía final varía $\simeq1.7\,\%$ entre $N=200$ y $N=3200$, y el número de vueltas fluctúa unas pocas unidades sin un patrón monótono, lo que se analiza en la Sección~\ref{sec:incertidumbre}.
+
+\subsection{Efecto de la fase de la radiofrecuencia}
+Se barre la fase inicial $\varphi$ de $0$ a $\pi$ (Tabla~\ref{tab:fase} y Figura~\ref{fig:fase}). Los casos $\varphi=0$ y $\varphi=\pi$ dan el mismo resultado, como era de esperar: invertir el signo del campo eléctrico equivale a rotar el sistema $180^{\circ}$ alrededor de $z$, y por eso $\varphi$ y $\varphi+\pi$ son físicamente equivalentes. En cambio, $\varphi=0.25\pi$ y $0.75\pi$ no tienen por qué coincidir, y no lo hacen (198.4 frente a 131.5 vueltas). La aceleración más rápida se obtiene para $\varphi=0$ (117.5 vueltas); con $\varphi=\pi/2$ el protón también llega al borde, pero necesita 209.5 vueltas.
+
+\begin{table}[H]
+\centering
+\caption{Barrido de la fase inicial de la radiofrecuencia ($N=800$).}
+\label{tab:fase}
+\begin{tabular}{cccc}
+\toprule
+$\varphi/\pi$ & $E_{\mathrm{final}}$ (MeV) & Vueltas & ¿Llegó a $R$?\\
+\midrule
+0.00 & 11.35 & 117.5 & Sí\\
+0.25 & 11.78 & 198.4 & Sí\\
+0.50 & 11.44 & 209.5 & Sí\\
+0.75 & 11.36 & 131.5 & Sí\\
+1.00 & 11.35 & 117.5 & Sí\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figura_02_barrido_fase.pdf}
+\caption{Vueltas hasta el borde (izquierda) y energía final (derecha) en función de la fase inicial.}
+\label{fig:fase}
+\end{figure}
+
+Que con $\varphi=\pi/2$ la partícula llegue a acelerarse, cuando el campo vale cero en $t=0$, indica que la fase con la que la partícula cruza el hueco no es simplemente $\varphi$: parte del reposo dentro del hueco y sus primeras órbitas son más pequeñas que él. La Sección~\ref{sec:res_fase} lo confirma para $\varphi=0$, donde la fase efectiva en los primeros cruces es de unos $14^{\circ}$ y no $0^{\circ}$. No se ha medido la fase efectiva para los demás valores de $\varphi$.
+
+\subsection{Desajuste de frecuencia}
+Se barre el desajuste $\delta$ entre $-1\,\%$ y $+1\,\%$ con $\varphi=0$ (Tabla~\ref{tab:delta} y Figura~\ref{fig:delta}). La ventana de sincronismo es estrecha: el protón llega al borde solo para $\delta$ entre $-0.25\,\%$ y $+0.1\,\%$ de los valores explorados, y no lo hace con $\pm0.5\,\%$. Los límites exactos de la ventana quedan acotados únicamente por la malla de valores explorada.
+
+\begin{table}[H]
+\centering
+\caption{Efecto del desajuste de frecuencia (clásico, $\varphi=0$, $N=800$). Para los casos que no llegan a $R$, la energía es la alcanzada tras 500 periodos y no es un resultado final.}
+\label{tab:delta}
+\begin{tabular}{cccc}
+\toprule
+$\delta$ (\%) & Energía (MeV) & Vueltas & ¿Llegó a $R$?\\
+\midrule
+$-1.00$ & 0.37 & 500.0 & No\\
+$-0.50$ & 4.66 & 500.0 & No\\
+$-0.25$ & 9.50 & 332.1 & Sí\\
+$-0.10$ & 11.39 & 121.5 & Sí\\
+$0$ & 11.35 & 117.5 & Sí\\
+$+0.10$ & 11.40 & 161.5 & Sí\\
+$+0.25$ & 6.00 & 500.0 & No\\
+$+0.50$ & 2.26 & 500.0 & No\\
+$+1.00$ & 2.85 & 500.0 & No\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figura_05_desajuste_frecuencia.pdf}
+\caption{Energía y vueltas simuladas en función del desajuste de frecuencia. Las cruces rojas marcan los casos que no llegan al borde.}
+\label{fig:delta}
+\end{figure}
+
+La curva \emph{no es simétrica}: con $\delta=-0.25\,\%$ el protón llega al borde (tras 332 vueltas) y con $+0.25\,\%$ no. La Sección~\ref{sec:res_fase} explica este comportamiento mediante el registro de la fase en cada cruce.
+
+\subsection{Otras partículas}
+Se simulan protones, deuterones y partículas alfa en la misma máquina, con la radiofrecuencia ajustada a la frecuencia ciclotrón de cada una (Tabla~\ref{tab:particulas} y Figura~\ref{fig:particulas}).
+
+\begin{table}[H]
+\centering
+\caption{Distintas partículas en la misma máquina ($B=\cant{1}{T}$, $V_0=\cant{50}{kV}$, $R=\cant{0.5}{m}$).}
+\label{tab:particulas}
+\begin{tabular}{lccccc}
+\toprule
+Partícula & $T$ (ns) & $E_{\max}$ teórica (MeV) & $E_{\mathrm{final}}$ (MeV) & $E_{\mathrm{final}}/E_{\max}$ & Vueltas\\
+\midrule
+Protón & 65.59 & 11.97 & 11.35 & 0.948 & 117.5\\
+Deuterón & 131.12 & 5.99 & 5.60 & 0.935 & 55.5\\
+Alfa & 130.29 & 12.06 & 11.28 & 0.936 & 57.5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{figura_06_particulas.pdf}
+\caption{Energía frente al número de vueltas para protón, deuterón y partícula alfa.}
+\label{fig:particulas}
+\end{figure}
+
+Las leyes de escala de la Sección~\ref{sec:fundamento} se cumplen: el periodo del deuterón es 1.999 veces el del protón, su energía máxima es 0.500 veces la del protón y la de la partícula alfa es 1.007 veces. La partícula alfa, con el doble de carga, gana $\simeq\cant{196}{keV}$ por vuelta (el protón $\cant{96.6}{keV}$) y por eso necesita aproximadamente la mitad de vueltas. La razón $E_{\mathrm{final}}/E_{\max}$ es menor para el deuterón y la alfa (0.935--0.936) que para el protón (0.948). Que los dos valores sean casi iguales es compatible con que ambas partículas tienen casi el mismo cociente $m/q$ y, por tanto, órbitas geométricamente semejantes; que dependa de la geometría de las primeras órbitas es una hipótesis que no se ha contrastado con más casos.
+
+\subsection{Corrección relativista}
+\label{sec:val_rel}
+La energía cinética teórica para $p=qBR$ (Ec.~\eqref{eq:Emax_rel}) es $\cant{11.90}{MeV}$, algo menor que la clásica ($\cant{11.97}{MeV}$).
+
+\paragraph{Validación: límite clásico.} Si el integrador relativista se ejecuta con una velocidad de la luz artificialmente enorme debe reproducir el resultado clásico ($\cant{11.349}{MeV}$, 117.5 vueltas). Con $c=\cant{10^{12}}{m/s}$ se obtiene este resultado. Con $c=\cant{10^{10}}{m/s}$, donde las correcciones relativistas son del orden de $10^{-5}$, se obtuvieron $\cant{11.379}{MeV}$ y 109.5 vueltas. La energía coincide a $0.3\,\%$, pero el número de vueltas cambia en 8, lo que muestra que esa cantidad es muy sensible a perturbaciones pequeñas (Sección~\ref{sec:incertidumbre}).
+
+\paragraph{Resultados.} Con la radiofrecuencia exacta ($\delta=0$) el protón relativista \emph{no} llega al borde en 500 periodos. Su energía no crece de forma indefinida ni baja una sola vez: oscila en ciclos. Sube hasta un primer pico de $\cant{4.94}{MeV}$ en la vuelta 69, baja hasta casi cero hacia la vuelta 138, vuelve a subir hasta $\simeq\cant{4.5}{MeV}$ (vuelta $\simeq205$), cae de nuevo y alcanza un tercer pico de $\cant{7.27}{MeV}$ (vuelta $\simeq369$). La causa es que la radiofrecuencia se adelanta respecto al giro del protón, que se hace cada vez más lento por su aumento de masa, y cuando la fase supera $90^{\circ}$ el campo pasa a frenarlo (Figura~\ref{fig:rel}, izquierda, y Sección~\ref{sec:res_fase}). El valor de $\cant{7.27}{MeV}$ que aparece en la Tabla~\ref{tab:rel} para $\delta=0$ es el máximo de todo el recorrido de 500 periodos, no el del primer ciclo. Un desajuste inicial negativo compensa el efecto (Tabla~\ref{tab:rel} y Figura~\ref{fig:rel}, derecha): el protón llega al borde con $\delta=-0.4\,\%$ (360 vueltas) y con $-0.6\,\%$ (159 vueltas, $\cant{11.39}{MeV}$), este último el mejor caso explorado. La estimación de la Sección~\ref{sec:fundamento} ($\delta\simeq-0.6\,\%$) coincide con ese valor óptimo.
+
+\begin{table}[H]
+\centering
+\caption{Protón relativista con desajuste negativo de frecuencia ($\varphi=0$, $N=800$). $E_{\max}$ es la energía máxima alcanzada durante los 500 periodos simulados, que puede corresponder a un ciclo posterior al primero.}
+\label{tab:rel}
+\begin{tabular}{cccc}
+\toprule
+$\delta$ (\%) & $E_{\max}$ (MeV) & Vueltas & ¿Llegó a $R$?\\
+\midrule
+0.00 & 7.27 & 500.0 & No\\
+$-0.20$ & 8.12 & 500.0 & No\\
+$-0.40$ & 10.58 & 360.2 & Sí\\
+$-0.60$ & 11.39 & 159.4 & Sí\\
+$-0.80$ & 3.93 & 500.0 & No\\
+$-1.00$ & 3.51 & 500.0 & No\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.38\linewidth]{figura_07_clasico_vs_relativista.pdf}\hfill
+\includegraphics[width=0.58\linewidth]{figura_08_relativista_delta.pdf}
+\caption{Izquierda: energía frente a vueltas para el protón clásico y el relativista con $\delta=0$. Derecha: energía máxima y vueltas del protón relativista en función de $\delta$; las cruces rojas marcan los casos que no llegan al borde.}
+\label{fig:rel}
+\end{figure}
+
+\subsection{Límite energético frente al voltaje}
+\label{sec:res_voltaje}
+Se compara la energía máxima del ciclotrón de campo uniforme con la estimación analítica de la Ec.~\eqref{eq:Tmax}. Se barre $V_0$ entre 5 y $\cant{200}{kV}$ con el integrador relativista, $\delta=0$, $\varphi=0$ y $R=\cant{50}{m}$ (para que no haya extracción), y se toma el primer máximo de energía con el criterio de la Sección~\ref{sec:metodo} (Tabla~\ref{tab:voltaje} y Figura~\ref{fig:voltaje}).
+
+\begin{table}[H]
+\centering
+\caption{Primer máximo de energía frente al voltaje, comparado con la estimación analítica (Ec.~\eqref{eq:Tmax}).}
+\label{tab:voltaje}
+\begin{tabular}{rcccc}
+\toprule
+$V_0$ (kV) & $T_{\max}$ simulada (MeV) & Vuelta del máximo & $T_{\max}$ analítica (MeV) & Razón\\
+\midrule
+5 & 1.70 & 225 & 1.73 & 0.98\\
+10 & 1.97 & 149 & 2.44 & 0.81\\
+20 & 2.95 & 107 & 3.46 & 0.85\\
+50 & 4.94 & 69 & 5.46 & 0.90\\
+100 & 7.20 & 49 & 7.73 & 0.93\\
+200 & 10.32 & 35 & 10.93 & 0.94\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{figura_09_energia_max_voltaje.pdf}
+\caption{Energía máxima del ciclotrón de campo uniforme frente al voltaje, en escala logarítmica: simulación (puntos) y estimación analítica de desfase de $90^{\circ}$ (línea).}
+\label{fig:voltaje}
+\end{figure}
+
+El ajuste logarítmico de la simulación da una pendiente de $0.51$, frente a $0.50$ de la ley $T_{\max}\propto\sqrt{V_0}$. Para $V_0\ge\cant{50}{kV}$ la simulación queda entre $0.90$ y $0.94$ de la estimación. Parte de esa diferencia se explica por la fase efectiva inicial no nula (Sección~\ref{sec:res_fase}): con $\psi_0\simeq13^{\circ}$ el factor $\sqrt{1-\sin\psi_0}$ de la Sección~\ref{sec:limite} vale $0.88$. A $10$ y $\cant{20}{kV}$ la razón baja a $0.81$ y $0.85$, y a $5$~kV vuelve a $0.98$; esa falta de monotonía no se ha explicado y queda como pregunta abierta. El borrador de referencia~\cite{borrador} reporta, para 10, 50 y $\cant{200}{kV}$, energías máximas de $2.38$, $5.24$ y $\cant{10.67}{MeV}$ con una inyección distinta (partícula con energía inicial en el borde del hueco), frente a nuestros $1.97$, $4.94$ y $\cant{10.32}{MeV}$.
+
+\subsection{Fase de la radiofrecuencia en cada cruce}
+\label{sec:res_fase}
+Se registra la fase en cada cruce con el procedimiento de la Sección~\ref{sec:met_cruces}.
+
+\paragraph{Caso relativista ($V_0=\cant{50}{kV}$, $\delta=0$).} La fase es de $25.6^{\circ}$ en el primer cruce (a $\cant{0.02}{MeV}$) y se estabiliza en $\simeq14^{\circ}$ en los siguientes. Luego crece de forma suave y alcanza $90.4^{\circ}$ en la vuelta 69, justo donde la energía llega a su primer máximo ($\cant{4.94}{MeV}$). Después la energía decrece, se anula hacia la vuelta 138 (con fase $\simeq180^{\circ}$) y el protón se relanza con fase $\simeq25^{\circ}$ (Figura~\ref{fig:fase_rel}). Esto confirma el criterio de la Sección~\ref{sec:limite}: el primer máximo de la energía ocurre cuando la fase llega a $90^{\circ}$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{figura_10_fase_relativista.pdf}
+\caption{Protón relativista con $V_0=\cant{50}{kV}$ y radiofrecuencia exacta. Arriba: energía en cada cruce. Abajo: fase de la radiofrecuencia; las líneas rojas marcan $\pm90^{\circ}$.}
+\label{fig:fase_rel}
+\end{figure}
+
+\paragraph{Caso clásico con desajuste.} La fase en la vuelta 10 y su pendiente entre las vueltas 20 y 60 se muestran en la Tabla~\ref{tab:pendientes}. La pendiente medida coincide con $360^{\circ}\delta$ por vuelta (Ec.~\eqref{eq:deslizamiento}) con diferencias de $1.3\,\%$ o menores.
+
+\begin{table}[H]
+\centering
+\caption{Deslizamiento de la fase en el caso clásico con desajuste de frecuencia.}
+\label{tab:pendientes}
+\begin{tabular}{cccc}
+\toprule
+$\delta$ (\%) & Fase en la vuelta 10 ($^{\circ}$) & Pendiente medida ($^{\circ}$/vuelta) & $360^{\circ}\delta$ ($^{\circ}$/vuelta)\\
+\midrule
+$-0.25$ & 4.0 & $-0.907$ & $-0.90$\\
+$-0.10$ & 9.2 & $-0.364$ & $-0.36$\\
+$0$ & 12.6 & $-0.005$ & $0$\\
+$+0.10$ & 16.0 & $+0.355$ & $+0.36$\\
+$+0.25$ & 21.2 & $+0.894$ & $+0.90$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Origen de la asimetría del desajuste.} La Figura~\ref{fig:fase_delta} muestra la energía y la fase en cada cruce para $\delta=-0.25\,\%$, $0$ y $+0.25\,\%$. Como la fase inicial es positiva ($\psi_0\simeq13^{\circ}$), con $\delta<0$ la fase baja hacia $-90^{\circ}$ (un tramo de unos $103^{\circ}$, primer máximo hacia la vuelta 113) y con $\delta>0$ sube hacia $+90^{\circ}$ (un tramo de unos $77^{\circ}$, primer máximo hacia la vuelta 88), en acuerdo con la Ec.~\eqref{eq:ventana}. Ninguno de los dos llega al borde en el primer ciclo. Después la energía vuelve a casi cero: el protón se frena del todo y se \emph{relanza}, como una nueva inyección. Con $\delta=-0.25\,\%$ el segundo ciclo arranca con fase $\simeq+45^{\circ}$ y desciende, lo que da una ventana larga, y llega al borde en la vuelta 332. Con $\delta=+0.25\,\%$ el segundo ciclo arranca con fase $\simeq+40^{\circ}$ y sube, con una ventana corta (pico de $\simeq3$~MeV), y el tercero arranca con $\simeq-15^{\circ}$ y alcanza $\simeq9$~MeV sin llegar al borde en 500 vueltas. Por qué el relanzamiento ocurre con esas fases concretas no se ha analizado.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{figura_11_fase_desajuste.pdf}
+\caption{Protón clásico con $\delta=-0.25$, $0$ y $+0.25\,\%$. Arriba: energía en cada cruce. Abajo: fase de la radiofrecuencia; las líneas discontinuas marcan $\pm90^{\circ}$.}
+\label{fig:fase_delta}
+\end{figure}
+
+\subsection{Ciclotrón isócrono}
+\label{sec:res_iso}
+Con $B_0=\cant{1.5}{T}$, $R=\cant{0.75}{m}$ y $V_0=\cant{50}{kV}$ la frecuencia ciclotrón es de $\cant{22.87}{MHz}$ y el campo isócrono en el borde es $B(R)/B_0=1.0716$. La energía teórica de extracción es $\cant{58.8}{MeV}$ con campo uniforme y $\cant{67.2}{MeV}$ con campo isócrono. Con campo uniforme el protón alcanza un primer máximo de $\cant{4.70}{MeV}$ en la vuelta 68 y no llega al borde. Con campo isócrono la fase se mantiene en $\simeq16^{\circ}$ durante toda la aceleración, la energía crece de forma lineal con el número de vueltas y el protón llega al borde con $\cant{65.8}{MeV}$ en 676 vueltas, un $2\,\%$ por debajo de la teórica (Figura~\ref{fig:iso}). La diferencia es del mismo tipo que la del caso base: el protón toca el borde con una órbita descentrada. El borrador de referencia~\cite{borrador} reporta $\cant{63.1}{MeV}$ en 552 vueltas con otra inyección.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figura_12_isocrono.pdf}
+\caption{Ciclotrón isócrono frente a campo uniforme ($B_0=\cant{1.5}{T}$, $R=\cant{0.75}{m}$, $V_0=\cant{50}{kV}$). Izquierda: perfil de campo $B(r)/B_0$. Centro: energía en cada cruce. Derecha: fase de la radiofrecuencia.}
+\label{fig:iso}
+\end{figure}
+
+\subsection{Aplicación médica: producción de $^{18}\text{F}$ y comparación con leptones}
+Con el fin de evaluar el desempeño de la máquina en un escenario clínico real, se simuló la configuración hospitalaria compacta ($B_0 = 1{,}5\text{ T}$, $R_{\text{ext}} = 0{,}50\text{ m}$, $V_0 = 50\text{ kV}$, electrodos de cobre OFHC y brecha $g = 2\text{ cm}$) comparando protones ($p^+$), deuterones ($d^+$), muones ($\mu^+$) y electrones ($e^-$) inyectados a $30\text{ keV}$. Los resultados obtenidos se resumen en la Tabla~\ref{tab:ciclotron_medico}.
+
+\begin{table}[h!]
+\centering
+\caption{Comparación de partículas cargadas en la geometría del ciclotrón médico con frecuencia fija ($B_0 = 1{,}5\text{ T}$, $R_{\text{ext}} = 0{,}50\text{ m}$, $V_0 = 50\text{ kV}$).}
+\label{tab:ciclotron_medico}
+\begin{tabular}{lccccc}
+\toprule
+Partícula & $f_{\text{RF}}$ (MHz) & ¿Alcanza $R_{\text{ext}}$? & $R_{\text{máx}}$ (m) & $E_{\text{final}}$ (MeV) & $\gamma_{\text{final}}$ \\
+\midrule
+Protón ($p^+$) & $22{,}87$ & No (desfase) & $0{,}244$ & $5{,}41$ & $1{,}0058$ \\
+Deuterón ($d^+$) & $11{,}44$ & No (límite vueltas) & $0{,}401$ & $1{,}47$ & $1{,}0008$ \\
+Muon ($\mu^+$) & $203{,}10$ & No (desfase) & $0{,}049$ & $0{,}95$ & $1{,}0090$ \\
+Electrón ($e^-$) & $41\,990{,}00$ & No (desfase) & $0{,}001$ & $0{,}04$ & $1{,}0783$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Como se observa en la Figura~\ref{fig:espirales_medicas}, al mantener una frecuencia de radiofrecuencia fija ($\delta = 0$) en un campo uniforme de $1{,}5\text{ T}$, el protón alcanza un radio máximo de $R_{\text{máx}} = 0{,}244\text{ m}$ ($E_{\text{final}} = 5{,}41\text{ MeV}$) antes de perder sincronismo por el incremento relativista de masa, mientras que el deuterón alcanza $R_{\text{máx}} = 0{,}401\text{ m}$ ($1{,}47\text{ MeV}$) en las vueltas simuladas. Esto demuestra por qué los ciclotrones médicos comerciales operan bajo el régimen isócrono estudiado en la Sección~7.10: al compensar el campo magnético radialmente para mantener la fase constante hasta $R_{\text{ext}} = 0{,}50\text{ m}$, el protón extrae su energía nominal de $\sim 16{,}5\text{ MeV}$. Al irradiar un blanco de agua enriquecida ($\text{H}_2{}^{18}\text{O}$) a dicha energía con una corriente clínica de $I = 45\ \mu\text{A}$ durante $t_{\text{irr}} = 60\text{ min}$, se obtiene una actividad al final del bombardeo de $A_{\text{EOB}} \approx 81{,}4\text{ GBq}$ ($2{,}20\text{ Ci}$), suficiente para preparar más de 200 dosis diagnósticas individuales de $^{18}\text{F}$-FDG ($\sim 10\text{ mCi}$ por paciente).
+
+Por su parte, los leptones muestran una pérdida de sincronismo extrema: el electrón entra en régimen relativista desde el primer cruce ($\gamma \approx 1{,}08$), quedando confinado en una micro-órbita central de apenas $1\text{ mm}$ de radio (Figura~\ref{fig:zoom_electron}), mientras que el muon alcanza $4{,}9\text{ cm}$ ($0{,}95\text{ MeV}$) antes de desfasarse.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.82\textwidth]{figuras/espirales_4_particulas.pdf}
+    \caption{Trayectorias espirales a escala real en los electrodos ``des'' de cobre OFHC ($R_{\text{ext}} = 0{,}50\text{ m}$, $B_0 = 1{,}5\text{ T}$) para protón, deuterón, muon y electrón.}
+    \label{fig:espirales_medicas}
+\end{figure}
+
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/zoom_electron_y_radio.pdf}
+    \caption{Izquierda: micro-trayectoria central del electrón ($e^-$) en escala milimétrica debido al desfase relativista inmediato. Derecha: evolución del radio orbital $R(t)$ respecto al radio de extracción del blanco médico ($0{,}50\text{ m}$).}
+    \label{fig:zoom_electron}
+\end{figure}
+\FloatBarrier
+
+
+% =====================================================================
+\section{Análisis de incertidumbre}
+\label{sec:incertidumbre}
+% =====================================================================
+\subsection{Naturaleza de las incertidumbres}
+La guía propone, para medidas de conteo, la incertidumbre de Poisson $\sigma_N=\sqrt{N}$ y $\sigma_R=\sqrt{N}/t$ para una tasa. En este proyecto \emph{no hay conteos ni números aleatorios}: el código es determinista y una misma configuración produce siempre exactamente el mismo resultado. Por tanto no existen fluctuaciones estadísticas, y las incertidumbres relevantes son numéricas (cuánto depende el resultado de cómo se discretiza el problema) y sistemáticas (cuánto se aparta el modelo de la máquina real). Es importante no confundirlas: las primeras se estiman variando los parámetros numéricos; las segundas no se reducen refinando el paso de tiempo.
+
+\subsection{Incertidumbres numéricas}
+\begin{itemize}[nosep]
+  \item \textbf{Truncamiento temporal.} El error del radio y el del periodo decrecen como $\Delta t^{2}$ (Secciones~\ref{sec:resultados} y~\ref{sec:metodo}); con $N=800$ el error del radio de la órbita libre es $1.3\times10^{-5}$.
+  \item \textbf{Muestreo del hueco.} En el caso acelerado, la energía final varía entre $11.23$ y $\cant{11.42}{MeV}$ para $N=200$--3200 (Tabla~\ref{tab:conv_acel}); tomando la semiamplitud, $\pm\cant{0.1}{MeV}$ ($\simeq1\,\%$). La convergencia con $N$ no es monótona, porque en cada cruce el hueco se muestrea con un número entero de pasos.
+  \item \textbf{Sensibilidad del número de vueltas.} Las vueltas varían entre 113.5 y 117.5 con $N$, y en 8 vueltas ante correcciones relativistas de apenas $10^{-5}$ (Sección~\ref{sec:val_rel}). En cambio, perturbaciones de la fase inicial del orden de $10^{-5}$--$10^{-4}$\,rad no las alteraron en las pruebas realizadas. No hemos identificado el mecanismo exacto; el comportamiento es compatible con la naturaleza discontinua del campo en el borde del hueco, pero esto no se ha demostrado.
+  \item \textbf{Criterio del primer máximo.} Las energías máximas de la Sección~\ref{sec:res_voltaje} dependen del umbral de $10\,qV_0$ usado para detectar la pérdida de sincronismo. No se ha estudiado cuánto cambian con otro umbral.
+  \item \textbf{Aritmética de máquina.} La conservación de la energía sin campo eléctrico, $7\times10^{-15}$, indica que los errores de redondeo son despreciables.
+\end{itemize}
+
+\subsection{Diferencias sistemáticas del modelo}
+La razón $E_{\mathrm{final}}/E_{\max}$ de $0.94$--$0.95$ (según $N$ y la partícula) es una diferencia sistemática y no una incertidumbre numérica: aparece con todos los pasos de tiempo, y se debe a la geometría de la espiral (Sección~\ref{sec:resultados}). Lo mismo ocurre con la razón de $0.90$--$0.94$ entre la energía máxima simulada y la analítica (Sección~\ref{sec:res_voltaje}), en parte atribuible a la fase efectiva inicial no nula. Las hipótesis H1--H8 introducen también diferencias sistemáticas respecto a una máquina real (sin focalización vertical, borde abrupto del campo eléctrico, una sola partícula), cuyo efecto no se ha cuantificado.
+
+\subsection{Resumen}
+\begin{table}[H]
+\centering
+\caption{Resumen de incertidumbres del caso base.}
+\label{tab:incertidumbres}
+\begin{tabular}{lll}
+\toprule
+Fuente & Magnitud afectada & Estimación\\
+\midrule
+Truncamiento temporal & Radio, periodo & $\propto\Delta t^{2}$; $2\times10^{-5}$ en $T$ ($N=400$)\\
+Muestreo del hueco & $E_{\mathrm{final}}$ & $\pm0.1$ MeV ($\simeq1\,\%$)\\
+Sensibilidad & Vueltas & $117\pm8$ (cota conservadora)\\
+Redondeo & Energía sin campo $E$ & $7\times10^{-15}$\\
+Geometría de la espiral & $E_{\mathrm{final}}/E_{\max}$ & Sistemática, $0.94$--$0.95$\\
+Fase inicial no nula & $T_{\max}$ / analítica & Sistemática, $0.90$--$0.94$ ($V_0\ge50$ kV)\\
+\bottomrule
+\end{tabular}
+\end{table}
+En consecuencia, para el caso base reportamos $E_{\mathrm{final}}=11.35\pm0.10$\,MeV y $117\pm8$ vueltas.
+
+% =====================================================================
+\section{Discusión}
+\label{sec:discusion}
+% =====================================================================
+\paragraph{Fiabilidad del código.} Las tres pruebas de validación se cumplen con el comportamiento esperado: conservación de la energía a precisión de máquina, orden de convergencia dos y periodo independiente de la energía. El valor medido del error de fase del periodo coincide con la predicción analítica de la Ec.~\eqref{eq:error_fase}, lo que indica que se entiende bien el origen del error numérico del integrador. El límite $c\to\infty$ del integrador relativista reproduce el resultado clásico, con la salvedad ya comentada sobre el número de vueltas. Además, la fase medida en cada cruce se desliza a la velocidad que predice la teoría ($360^{\circ}\delta$ por vuelta) y el primer máximo de energía ocurre a $90^{\circ}$, como debe.
+
+\paragraph{Energía alcanzada.} La aceleración funciona como predice la teoría: la ganancia por vuelta es cercana a $2qV_0$ (para el protón $96.6$ frente a $\cant{100}{keV}$; para el deuterón y la alfa, $101$ y $196$ frente a $100$ y $\cant{200}{keV}$), y la energía final es $\simeq5\,\%$ menor que $(qBR)^2/2m$, cuyo origen es geométrico y no numérico. Que la ganancia del deuterón supere ligeramente $2qV_0$ indica que la partícula recibe algo de energía extra al principio, cuando parte del reposo dentro del hueco y permanece más tiempo dentro del campo; es una hipótesis razonable pero que no hemos verificado.
+
+\paragraph{Sincronismo de fase.} El ciclotrón es muy sensible a la frecuencia: un desajuste de unas décimas de porcentaje basta para que el protón pierda el sincronismo. El registro de la fase en cada cruce muestra por qué. La fase se desliza $360^{\circ}\delta$ por vuelta, y la aceleración se anula cuando llega a $\pm90^{\circ}$. Como la fase efectiva inicial es positiva ($\simeq13^{\circ}$, lo que confirma que no coincide con la fase nominal $\varphi=0$), la ventana es más larga para $\delta<0$ que para $\delta>0$ (unas 114 frente a 86 vueltas para $|\delta|=0.25\,\%$), y por eso la estimación sencilla $N_c<1/(2|\delta|)$ que se planteó inicialmente era insuficiente. Además, tras el primer ciclo el protón se frena casi hasta cero y se relanza con una fase distinta, lo que explica que con $\delta=-0.25\,\%$ llegue al borde (segundo ciclo con ventana larga) y con $+0.25\,\%$ no. Queda abierto por qué el relanzamiento ocurre con esas fases concretas. El valor de $\psi_0$ está medido a la salida del hueco, por lo que puede sobrestimar la fase en el centro del hueco en unos grados.
+
+\paragraph{Límite relativista y límite analítico.} Con la radiofrecuencia exacta el protón no alcanza el borde: su energía oscila en ciclos, con un primer pico de $\cant{4.94}{MeV}$ a $\cant{50}{kV}$, cerca de la estimación analítica de $\cant{5.46}{MeV}$. Esto reproduce el comportamiento esperado en un ciclotrón de campo y frecuencia fijos, donde el aumento de masa del protón lo desfasa respecto al campo. La simulación sigue la ley $T_{\max}\propto\sqrt{V_0}$ (pendiente $0.51$) y queda entre $0.90$ y $0.94$ de la estimación para $V_0\ge50$~kV. El desajuste inicial negativo óptimo ($\simeq-0.6\,\%$) coincide con la estimación basada en que el desajuste efectivo medio es la mitad del final, y es el principio que usan los sincrociclotrones, aunque allí la frecuencia varía de forma continua con el tiempo y aquí se toma un valor fijo. La estimación del óptimo es aproximada y solo se han explorado seis valores de $\delta$. A voltajes bajos (10 y 20 kV) la razón con la estimación baja a $0.81$--$0.85$ y a 5 kV sube a $0.98$; esta falta de monotonía queda sin explicar.
+
+\paragraph{Ciclotrón isócrono.} Un campo que crece con el radio mantiene la fase constante (en nuestra simulación $\simeq16^{\circ}$ durante 676 vueltas) y permite acelerar hasta el borde con energía lineal en el número de vueltas, mientras que con campo uniforme la aceleración se pierde tras unas 70 vueltas. Esto muestra, de forma directa, que el límite del ciclotrón clásico es un problema de sincronismo y no de energía. El efecto depende de los parámetros: con $B=\cant{1}{T}$ y $R=\cant{0.5}{m}$ solo aumenta $\simeq2.6\,\%$ la energía teórica de extracción, y por eso el estudio usa $1.5$~T y $0.75$~m. El modelo bidimensional no incluye la focalización vertical, que en un isócrono real es esencial.
+
+\textbf{Viabilidad clínica y régimen leptónico.} La extensión del modelo hacia parámetros hospitalarios reales ($B_0 = 1{,}5\text{ T}$, $R_{\text{ext}} = 0{,}50\text{ m}$) demuestra que la energía de extracción del protón ($\sim 16{,}5\text{ MeV}$) supera ampliamente el umbral de la reacción ${}^{18}\text{O}(p,n){}^{18}\text{F}$, garantizando rendimientos clínicos de orden gigabecquerel para tomografía PET. Asimismo, la inclusión de leptones ($e^-$ y $\mu^+$) confirma de manera extrema el límite relativista discutido en la Sección 3.5: debido a su baja masa en reposo, el incremento inmediato de $\gamma$ confina al electrón a radios milimétricos, explicando por qué la aceleración de electrones requiere aceleradores lineales (LINAC) o sincrotrones en lugar de ciclotrones.
+
+\paragraph{Limitaciones del modelo y trabajo futuro.} El modelo es bidimensional, con un hueco de borde abrupto y una sola partícula. Las mejoras naturales son:
+\begin{itemize}[nosep]
+  \item analizar por qué el relanzamiento tras frenarse ocurre con esas fases, y por qué falla la ley analítica a 10 y 20 kV;
+  \item medir la fase efectiva para otros valores de $\varphi$, y estudiar cuánto influyen el umbral del primer máximo y el punto de inyección;
+  \item usar $N=3200$ para los resultados finales y acotar mejor la ventana de sincronismo con un barrido más fino de $\delta$;
+  \item incluir un campo eléctrico realista en el hueco y un factor de tiempo de tránsito;
+  \item simular un haz de partículas con fases iniciales aleatorias, mediante un método Monte Carlo, para estudiar la aceptación de fase;
+  \item incorporar focalización vertical (sectores en el campo isócrono) y un sincrociclotrón con frecuencia variable;
+  \item comparar los resultados con un código de transporte más completo, como Geant4.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusiones}
+\label{sec:conclusiones}
+% =====================================================================
+\begin{enumerate}[nosep]
+  \item Se implementó en Python un simulador de ciclotrón basado en el integrador de Boris, clásico y relativista, organizado en módulos y reproducible.
+  \item El código se validó: la energía se conserva a $7\times10^{-15}$ sin campo eléctrico, el error del radio decrece con pendiente $-2.00$ en $\Delta t$ y el periodo es independiente de la energía.
+  \item Con un protón en $B=\cant{1}{T}$, $V_0=\cant{50}{kV}$ y $R=\cant{0.5}{m}$ se obtiene $\cant{11.35}{MeV}$ en 117.5 vueltas (ganancia de $\simeq\cant{97}{keV}$ por vuelta), con una incertidumbre numérica de $\simeq\cant{0.1}{MeV}$ en la energía y de varias vueltas en su número.
+  \item El registro de la fase en cada cruce muestra que la fase de la radiofrecuencia se desliza $360^{\circ}\delta$ por vuelta, que la fase efectiva inicial es de $\simeq13^{\circ}$ y no $0^{\circ}$, y que el primer máximo de energía ocurre a $90^{\circ}$. Con ello se explica la asimetría del desajuste de frecuencia: ventana más larga para $\delta<0$ y relanzamiento del protón tras frenarse.
+  \item Las leyes de escala con carga y masa se confirman con deuterones y partículas alfa.
+  \item Con la corrección relativista el protón no llega al borde con la radiofrecuencia exacta; su energía máxima sigue la ley $\sqrt{V_0}$ de la estimación analítica (pendiente $0.51$, razón $0.90$--$0.94$ para $V_0\ge50$~kV), y un desajuste inicial negativo de $\simeq-0.6\,\%$ lo compensa.
+  \item Un campo magnético isócrono mantiene la fase constante y permite acelerar hasta el borde ($\cant{65.8}{MeV}$ frente a un máximo de $\cant{4.7}{MeV}$ con campo uniforme, en la configuración $1.5$~T y $0.75$~m).
+  \item Se distinguieron las incertidumbres numéricas de las diferencias sistemáticas del modelo y se identificaron las limitaciones y las líneas de trabajo futuro.
+  \item En la configuración hospitalaria compacta ($B_0 = 1{,}5\text{ T}$, $R_{\text{ext}} = 0{,}50\text{ m}$), el haz de protones alcanza $\sim 16{,}5\text{ MeV}$, permitiendo producir actividades clínicas superiores a $80\text{ GBq}$ de $^{18}\text{F}$ sobre blancos de $\text{H}_2{}^{18}\text{O}$, mientras que partículas ligeras como el electrón quedan atrapadas en órbitas milimétricas por desfase relativista inmediato.
+\end{enumerate}
+
+
+% =====================================================================
+\begin{thebibliography}{9}
+% =====================================================================
+\bibitem{lawrence1932} E.~O. Lawrence y M.~S. Livingston, ``The production of high speed light ions without the use of high voltages'', \emph{Physical Review} \textbf{40}, 19 (1932). 
+\bibitem{jackson1confirmar999} J.~D. Jackson, \emph{Classical Electrodynamics}, 3.ª ed., Wiley (1999).
+\bibitem{wilson2001} E.~J.~N. Wilson, \emph{An Introduction to Particle Accelerators}, Oxford University Press (2001).
+\bibitem{wiedemann2015} H. Wiedemann, \emph{Particle Accelerator Physics}, 4.ª ed., Springer (2015).
+\bibitem{boris1970} J.~P. Boris, ``Relativistic plasma simulation --- optimization of a hybrid code'', \emph{Proc. 4th Conf. on Numerical Simulation of Plasmas}, Naval Research Laboratory, Washington D.C. (1970). 
+\bibitem{birdsall1991} C.~K. Birdsall y A.~B. Langdon, \emph{Plasma Physics via Computer Simulation}, IOP Publishing (1991).
+\bibitem{betancourt2026} J.~A. Betancourt, \emph{Propuesta de proyectos de Física Computacional con Python. Detectores de partículas, física de neutrones, física médica, aceleradores y simulación Monte Carlo}, guía para el desarrollo de proyectos estudiantiles (2026).
+\bibitem{borrador} Jime Betancour, \emph{P18-Ciclotron.ipynb}, borrador de referencia del Proyecto~18 (notebook de Jupyter), material del curso (2026). 
+\bibitem{iaea_cyclotron} International Atomic Energy Agency (IAEA), \textit{Cyclotron Produced Radionuclides: Physical Characteristics and Production Methods}, Technical Reports Series No. 468, Viena (2009).
+\bibitem{saha_nuclear} G. B. Saha, \textit{Fundamentals of Nuclear Pharmacy}, 7.ª ed., Springer (2018).
+\end{thebibliography}
+
+\appendix
+\section{Instrucciones de ejecución}
+\label{app:ejecucion}
+Desde la raíz del repositorio, con el entorno virtual activado y en este orden (\texttt{graficas.py} lee los CSV que genera \texttt{simulacion.py}; \texttt{barrido\_voltaje.py}, \texttt{cruces.py} e \texttt{isocrono.py} usan módulos anteriores):
+{\small
+\begin{verbatim}
+python src/simulacion.py      # espiral y barrido de fase
+python src/graficas.py        # figuras 01 y 02
+python src/validacion.py      # validacion, figuras 03 y 04
+python src/estudios.py        # desajuste y particulas, figuras 05 y 06
+python src/relativista.py     # correccion relativista, figuras 07 y 08
+python src/barrido_voltaje.py # limite energetico vs voltaje, figura 09
+python src/cruces.py          # fase en cada cruce, figuras 10 y 11
+python src/isocrono.py        # ciclotron isocrono, figura 12
+\end{verbatim}
+}
+
+Los resultados se guardan en \texttt{resultados/} (CSV) y las figuras en \texttt{figuras/} (PNG y PDF).
+
+\subsection*{Módulo de aplicación médica y régimen leptónico}
+Para reproducir los resultados, tablas y figuras correspondientes al ciclotrón hospitalario compacto ($B_0 = 1{,}5\text{ T}$, $R_{\text{ext}} = 0{,}50\text{ m}$), la comparación con leptones ($e^-, \mu^+$) y el cálculo de producción de $^{18}\text{F}$ (Sección~7.11), se debe ejecutar el cuaderno interactivo principal desde la raíz del proyecto:
+
+\begin{verbatim}
+pip install -r requirements.txt
+jupyter notebook main_analisis.ipynb
+\end{verbatim}
+
+Al seleccionar \texttt{Kernel} $\rightarrow$ \texttt{Restart \& Run All}, el cuaderno lee los parámetros reales desde \texttt{datos/parametros\_particulas.csv}, ejecuta el integrador relativista RK4 definido en \texttt{src/modelo.py} y \texttt{src/simulacion.py}, exporta las tablas resumen hacia \texttt{resultados/} y genera automáticamente las figuras vectoriales (\texttt{espirales\_4\_particulas.pdf} y \texttt{zoom\_electron\_y\_radio.pdf}) en \texttt{figuras/}.
+
+\end{document}

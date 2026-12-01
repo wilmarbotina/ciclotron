@@ -1,0 +1,4 @@
+configuracion,B_T,V0_kV,gap_cm,R_m,phi,delta,pasos_por_periodo,particula,script
+caso_base,1.0,50,1.0,0.5,0,0,800,proton,simulacion.py
+barrido_voltaje,1.0,5-200,1.0,50,0,0,800,proton,barrido_voltaje.py
+isocrono,1.5,50,1.0,0.75,0,0,800,proton,isocrono.py

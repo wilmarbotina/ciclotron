@@ -1,0 +1,3 @@
+Este proyecto no usa datos de entrada externos: todo se genera por simulacion.
+parametros_simulacion.csv documenta los parametros de cada estudio.
+Los resultados numericos (CSV) estan en la carpeta resultados/.

@@ -3,8 +3,12 @@
 Proyecto 18 de la guía *Proyectos de Física Computacional con Python*
 (curso de Herramientas Computacionales para la Física).
 
-**Autores:** Wilmar Esteban Botina Jojoa, Esteban Rodrigo Enriquez Muñoz, Andrea Jimena Coral Jojoa y Hayber Adrian Erazo Alvear· **institución:** Universidad de Nariño · **Año:** 2026
+**Autores:** Wilmar Esteban Botina Jojoa, Esteban Rodrigo Enriquez Muñoz, Andrea Jimena Coral Jojoa y Hayber Adrian Erazo Alvear · **Institución:** Universidad de Nariño · **Año:** 2026
+
+**Repositorio:** https://github.com/wilmarbotina/ciclotron
+
 ## Descripción
+
 
 Simulación numérica del movimiento de una partícula cargada en un ciclotrón:
 un campo magnético uniforme B curva la trayectoria y un campo eléctrico
@@ -71,8 +75,8 @@ ciclotron/
 │   └── isocrono.py         # ciclotrón isócrono, figura 12
 ├── resultados/             # tablas CSV generadas
 ├── figuras/                # figuras en PNG y PDF
-├── datos/                  # sin datos de entrada: todo se genera por simulación
-└── informe/
+├── datos/                  # parámetros de las simulaciones (sin datos externos de entrada)
+└── informe/                # informe (LaTeX y PDF) y póster
 ```
 
 ## Instalación
@@ -80,7 +84,7 @@ ciclotron/
 Requiere Python 3 (probado con 3.12) en Linux.
 
 ```bash
-git clone git@github.com:wilmarbotina/ciclotron.git
+git clone https://github.com/wilmarbotina/ciclotron.git
 cd ciclotron
 python3 -m venv .venv
 source .venv/bin/activate
@@ -196,6 +200,13 @@ campo uniforme y 67.2 MeV con campo isócrono):
 - Para los casos que no llegan a R, la energía de la última fila se evalúa tras
   500 periodos y no es un resultado final: se reporta la energía máxima
   alcanzada o el primer máximo.
+
+## Informe y póster
+
+En `informe/` están el informe científico (`informe.tex` y `informe.pdf`) y el póster de exposición.
+El póster incluye además una aplicación a la producción de ¹⁸F para PET, desarrollada por un compañero
+del grupo; su código se incorporará en una carpeta independiente y no forma parte de las instrucciones
+de este README.
 
 ## Reproducibilidad
 

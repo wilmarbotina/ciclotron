@@ -1,0 +1,261 @@
+\documentclass[final]{beamer}
+\usepackage[orientation=portrait,
+            size=a0,
+            scale=0.953
+           ]{beamerposter}
+
+\usepackage[spanish]{babel}
+\usepackage{grffile}
+\usepackage[utf8]{inputenc}
+\usepackage{caption}
+\usepackage{etoolbox}
+\captionsetup{labelformat=empty,labelsep=none}
+\usepackage{fancybox}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{multicol}
+\pretolerance=10000
+\tolerance=9000
+
+\usetheme{posterudenar}
+\graphicspath{{figuras/}}
+
+\definecolor{GREYHEAD}{RGB}{0, 50, 120}
+\definecolor{GREENEQS}{RGB}{20, 90, 40}
+\hypersetup{linktocpage=false, colorlinks=true, linkcolor=blue, citecolor=GREYHEAD}
+
+\decimalpoint
+\setbeamertemplate{caption}[numbered]
+\setbeamercolor{item}{fg=ngreen}
+\setbeamercolor{block title}{fg=GREYHEAD,bg=white}
+\setbeamercolor{block body}{fg=black,bg=white}
+\setbeamercolor{block alerted title}{fg=white,bg=jblue}
+\setbeamercolor{block alerted body}{fg=black,bg=jblue!10}
+\setlist[itemize]{leftmargin=1.2em, itemsep=0.12em, topsep=0.12em}
+% Ajustes generales para evitar desbordamientos de texto y bloques
+\setlength{\emergencystretch}{3em}
+\raggedcolumns
+
+% ---- Macros ---------------------------------------------------------
+\newcommand{\verificar}[1]{\textcolor{red}{\textbf{[#1]}}}
+\newcommand{\cant}[2]{\ensuremath{#1\,\mathrm{#2}}}
+\newcounter{numfig}
+\newcommand{\figura}[3]{% ancho, archivo, pie de figura
+  \stepcounter{numfig}%
+  \begin{center}\includegraphics[width=#1\linewidth]{#2}\\[0.3ex]
+  {\small\textbf{Fig.~\thenumfig:} #3}\end{center}}
+\newcommand{\figuradoble}[5]{%
+    \begin{center}
+        \begin{minipage}{#1\linewidth}
+            \centering
+            \includegraphics[width=\linewidth,height=0.24\textheight,keepaspectratio]{#3}
+        \end{minipage}\hfill
+        \begin{minipage}{#2\linewidth}
+            \centering
+            \includegraphics[width=\linewidth,height=0.24\textheight,keepaspectratio]{#4}
+        \end{minipage}
+        \par\small #5
+    \end{center}
+}
+\title{
+Simulación numérica de un ciclotrón\\[0.6cm]
+\large Sincronismo de fase, límite relativista y producción de $^{18}$F para PET
+}
+\author{\color{GREYHEAD}{\textbf{\LARGE{Wilmar Botina$^1$, Esteban Enriquez$^2$, Andrea Jojoa$^3$, Hayber Erazo$^4$}}}}
+\institute{ $^1$Departamento de Física, Universidad de Nariño, Pasto, Colombia. \\ Herramientas Computacionales para la Física\\
+
+ %\color{GREYHEAD}{\textit{wilmaresteban13@gmail.com${1}$, erenriquez22a@udenar.edu.co$2$, jimenajc2009@gmail.com$3$, adrianerhayber06@gmail.com$4$}
+ %}
+ \color{GREYHEAD}{\textit{wilmaresteban13@gmail.com\textsuperscript{1}, erenriquez22a@udenar.edu.co\textsuperscript{2}, jimenajc2009@gmail.com\textsuperscript{3}, adrianerhayber06@gmail.com\textsuperscript{4}}
+ }
+ }
+
+\begin{document}
+\begin{frame}[t]
+% BLOQUE SUPERIOR ANCHO COMPLETO (ABSTRACT)
+\begin{alertblock}{Resumen}
+Se desarrolla en Python un simulador de ciclotrón basado en el algoritmo de Boris (clásico y relativista). El código se valida con la conservación de la energía ($7\times10^{-15}$), la convergencia de segundo orden y un periodo independiente de la energía. Con un protón en $B=\cant{1}{T}$ y $V_0=\cant{50}{kV}$ se obtienen $\cant{11.35}{MeV}$ en 117.5 vueltas. El registro de la fase de la radiofrecuencia (RF) en cada cruce del hueco muestra que la fase se desliza $360^{\circ}\delta$ por vuelta y que el primer máximo de energía ocurre a $90^{\circ}$, lo que reproduce el límite relativista $T_{\max}\propto\sqrt{V_0}$. Un campo magnético isócrono mantiene la fase y permite extraer el haz. Aplicado a un ciclotrón médico de 1.5 T, un campo isócrono con radio de extracción de 0.39 m da 16.3 MeV, energía típica para producir $^{18}$F para PET.
+\end{alertblock}
+\begin{columns}[t]
+
+% =========================================================
+% COLUMNA IZQUIERDA (50% DEL ANCHO, COMO EN TU PLANTILLA)
+% =========================================================
+
+\begin{column}{0.48\linewidth}
+
+\begin{block}{1. Introducción y objetivos}
+El ciclotrón acelera partículas cargadas con un campo magnético uniforme, que curva la trayectoria, y un campo eléctrico oscilante en el hueco entre dos ``des''~\cite{a}. Su periodo de giro no depende de la energía (isocronismo)~\cite{c,d}, pero a energías de unos MeV el aumento de masa relativista desincroniza al protón. Se simula la máquina para estudiar:
+\begin{itemize}
+  \item el sincronismo de fase y el desajuste de frecuencia;
+  \item el límite relativista y su dependencia del voltaje;
+  \item la solución con campo isócrono;
+  \item una aplicación médica: producción de $^{18}$F para PET.
+\end{itemize}
+\end{block}
+
+
+\begin{block}{2. Modelo físico y método numérico}
+Fuerza de Lorentz~\cite{d} y campo eléctrico localizado en el hueco $|x|<g/2$:
+\[
+\frac{d\vec p}{dt}=q\left(\vec E+\vec v\times\vec B\right),\quad \vec p=\gamma m\vec v,\quad
+E_x=\frac{V_0}{g}\cos(\omega_{\mathrm{RF}}t+\varphi),\quad \omega_{\mathrm{RF}}=\omega_c(1+\delta),
+\]
+con $\omega_c=qB/m$ y $T=2\pi m/(qB)$. 
+
+\medskip
+\textbf{Algoritmo de Boris}~\cite{b}: medio paso eléctrico, rotación magnética exacta del vector velocidad y otro medio paso eléctrico. La rotación conserva el módulo de la velocidad. En la versión relativista se integra $\vec u=\gamma\vec v$ y la rotación usa $\omega_c/\gamma$~\cite{c,d}. El campo isócrono es $B(r)=\gamma(r)B_0$~\cite{c}.
+
+\medskip
+Parámetros del caso base: $B=\cant{1}{T}$, $V_0=\cant{50}{kV}$, hueco $g=\cant{1}{cm}$, radio máximo $R=\cant{0.5}{m}$, $N=800$ pasos por periodo.
+\end{block}
+
+\begin{block}{3. Caso Base y Sincronismo de Fase}
+Un protón con $B=\cant{1}{T}$, $V_0=\cant{50}{kV}$ y $R=\cant{0.5}{m}$ ($N=800$ pasos por periodo) alcanza el borde en 117.5 vueltas con $E_{\text{final}}=11.35\pm0.10\ \text{MeV}$ (ganancia media $\simeq\cant{96.6}{keV}$ por vuelta). En el modelo clásico llega al borde solo para $-0.25\,\%\lesssim\delta\lesssim+0.1\,\%$ (ventana estrecha y asimétrica). Con dinámica relativista no llega con RF exacta, y un desajuste inicial $\delta\simeq-0.6\,\%$ lo compensa (159 vueltas, $\cant{11.39}{MeV}$).
+\begin{center}
+    \includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{figuras/figuras/figura_01_espiral.pdf} \\
+    \small \textbf{Figura 1.} Trayectoria espiral del protón (izquierda) y crecimiento escalonado de la energía cinética en cada cruce (derecha).
+\end{center}
+\end{block}
+\begin{block}{4. Validación numérica e incertidumbre}
+\begin{itemize}
+  \item \textbf{Conservación de energía ($V_0=0$):} variación relativa máxima de $7.3\times10^{-15}$ (precisión de máquina).
+  \item \textbf{Orden de convergencia:} el error del radio decrece como $\Delta t^{2}$ (pendiente $-2.00$ en escala logarítmica), con error relativo $<0.01\,\%$ para $N\ge400$ pasos por periodo.
+  \item \textbf{Periodo:} $\cant{65.5958}{ns}$ para 0.1 a $\cant{10}{MeV}$ (teórico $\cant{65.5945}{ns}$): se cumple el isocronismo.
+  \item \textbf{Incertidumbre del caso base:} $E_{\text{final}}=11.35\pm0.10\ \text{MeV}$ y $117\pm8$ vueltas (cota conservadora: el número de vueltas es sensible a perturbaciones pequeñas).
+\end{itemize}
+\end{block}
+
+\begin{block}{5. Límite relativista y fase en cada cruce}
+Con RF fija, la fase se desliza $d\psi/dn=2\pi(\gamma-1)$ por vuelta y la ganancia es $d\gamma/dn=(2qV_0/mc^{2})\cos\psi$. Integrando, la aceleración se anula cuando $\psi=90^{\circ}$:
+\[
+T_{\max}=\sqrt{\frac{2\,qV_0\,mc^{2}}{\pi}}\ \propto\ \sqrt{V_0},\qquad\text{independiente de }B\text{ y }R.
+\]
+\figuradoble
+{0.50} % Tamaño de la primera figura
+{0.40} % Tamaño de la segunda figura
+{figura_09_energia_max_voltaje.pdf}
+{figura_10_fase_relativista.pdf}
+{Energía máxima frente al voltaje: simulación y fórmula analítica. Fase de la RF en cada cruce (protón relativista, $\cant{50}{kV}$).}
+
+\begin{itemize}
+  \item Pendiente de la simulación: 0.51 (analítica 0.50); queda entre 0.90 y 0.94 de la estimación para $V_0\ge\cant{50}{kV}$.
+  \item La fase efectiva inicial es de $\simeq13^{\circ}$ y se desliza $360^{\circ}\delta$ por vuelta; el primer máximo de energía ocurre a $90.4^{\circ}$ ($\cant{4.94}{MeV}$, vuelta 69).
+  \item La asimetría del desajuste se explica por esa fase inicial y por el relanzamiento del protón tras frenarse.
+\end{itemize}
+\end{block}
+
+
+\end{column}
+
+% =========================================================
+% COLUMNA DERECHA (50% DEL ANCHO, COMO EN TU PLANTILLA)
+% =========================================================
+\begin{column}{0.48\linewidth}
+\begin{block}{6. Ciclotrón Isócrono vs. Campo Uniforme}
+Con campo uniforme ($B_0 = 1{.}5\text{ T}$, $R = 0{.}75\text{ m}$), el protón relativista se desfasa en la vuelta 68 ($4{.}70\text{ MeV}$). Con el perfil radial $B(r)$~\cite{c}, la fase permanece constante en $\psi \simeq 16^\circ$ y alcanza el borde con 65.8 MeV en 676 vueltas:
+\begin{center}
+    \includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{figuras/figuras/figura_12_isocrono.pdf} \\
+    \small \textbf{Figura 2.} Perfil radial $B(r)/B_0$, energía cinética y estabilidad de fase en el ciclotrón isócrono.
+\end{center}
+\end{block}
+
+\begin{block}{7. Aplicación Médica ($^{18}\text{F}$) y Régimen Leptónico}
+Se simuló la geometría real de un ciclotrón hospitalario (\textit{IBA Cyclone 18/9}: $B_0 = 1{.}5\text{ T}$, $R_{\text{ext}} = 0{.}50\text{ m}$, $V_0 = 50\text{ kV}$, electrodos ``des'' de cobre OFHC, $g = 2\text{ cm}$) con frecuencia fija ($\delta = 0$) para hadrones y leptones:
+
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Partícula} & $f_{\text{RF}}$ (MHz) & ¿Alcanza $R_{\text{ext}}$? & $R_{\text{máx}}$ (m) & $E_{\text{final}}$ (MeV) & $\gamma_{\text{final}}$ \\
+\midrule
+Protón ($p^+$) & $22{.}87$ & No (desfase) & $0{.}244$ & $5{.}41$ & $1{.}0058$ \\
+Deuterón ($d^+$) & $11{.}44$ & No (220 vueltas) & $0{.}401$ & $1{.}47$ & $1{.}0008$ \\
+Muon ($\mu^+$) & $203{.}10$ & No (desfase) & $0{.}049$ & $0{.}95$ & $1{.}0090$ \\
+Electrón ($e^-$) & $41\,990{.}00$ & No (desfase) & $0{.}001$ & $0{.}04$ & $1{.}0783$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+
+\begin{center}
+    \includegraphics[width=0.78\linewidth,height=0.22\textheight,keepaspectratio]{espirales_4_particulas.pdf} \\
+    \small \textbf{Figura 3.} Trayectorias espirales a escala real en los electrodos de cobre OFHC para $p^+$, $d^+$, $\mu^+$ y $e^-$.
+\end{center}
+
+\begin{itemize}
+    \item \textbf{Producción clínica de $^{18}$F:} con campo uniforme el haz no se extrae. Con campo
+isócrono $B(r)=\gamma(r)B_0$ y un radio de extracción $R_{\text{ext}}=0.39\,\text{m}$ (dentro de electrodos de 0.50 m), el protón
+sale con $\simeq16.3$ MeV (16.5 MeV teóricos) en 168 vueltas. Sobre un blanco de agua enriquecida
+(H$_2{}^{18}$O, reacción $^{18}$O$(p,n)^{18}$F) con $I=45\,\mu$A durante 60 min, la fórmula empírica
+del grupo da una actividad al final del bombardeo de $\simeq41.7$ GBq (1.13 Ci), unas 110 dosis de
+10 mCi sin contar pérdidas, frente a $\simeq6.8$ GBq (18 dosis) con el haz atrapado.
+
+    \item \textbf{Confinamiento de Leptones:} 
+    El electrón ($m_0 = 0{.}511\,\text{MeV}/c^2$) entra en 
+    régimen relativista desde el primer cruce 
+    ($\gamma \approx 1{.}08$), quedando atrapado en una 
+    micro-órbita central de $1\,\text{mm}$ de radio:
+\end{itemize}
+
+\begin{center}
+     \includegraphics[width=0.85\linewidth,height=0.22\textheight,keepaspectratio]{zoom_electron_y_radio.pdf}\\
+    \small \textbf{Figura 4.} Micro-trayectoria orbital del electrón ($e^-$) y evolución radial $R(t)$ respecto al blanco médico.
+\end{center}
+\end{block}
+
+
+\end{column}
+\end{columns}
+
+\vspace{-0.5cm}
+\begin{columns}[t,totalwidth=\textwidth]
+\begin{column}{\textwidth}
+
+% Bloques inferiores a ancho completo
+\begin{alertblock}{Conclusiones}
+\begin{itemize}
+    \setlength{\itemsep}{2pt}
+    \item Se implementó un simulador reproducible en Python, validado a precisión de máquina ($7.3\times10^{-15}$) y con convergencia de orden $\Delta t^{2}$.
+    \item La fase de la RF se desliza $360^{\circ}\delta$ por vuelta y el primer máximo de energía ocurre a $90^{\circ}$: se reproduce el límite $T_{\max}\propto\sqrt{V_0}$ (pendiente 0.51).
+    \item El límite del ciclotrón clásico es una desincronización relativista: un campo isócrono $B(r)$ la evita y un desajuste negativo de la RF la compensa parcialmente.
+    \item Con campo uniforme ninguna partícula del ciclotrón médico se extrae. Con campo isócrono y $R_{\text{ext}}=\cant{0.39}{m}$ el protón sale con $\cant{16.3}{MeV}$, útil para producir $^{18}$F.
+    \item Limitaciones: modelo 2D sin focalización vertical, una sola partícula y rendimiento de $^{18}$F con una fórmula empírica sin contrastar.
+\end{itemize}
+\end{alertblock}
+
+\begin{alertblock}{Referencias}
+\footnotesize
+\begin{multicols}{2}
+\begin{thebibliography}{00}
+\setlength{\itemsep}{1pt}
+\vspace{-0.5cm}
+
+\bibitem{a} \textsc{E. O. Lawrence y M. S. Livingston, Phys. Rev. 40, 19 (1932).}
+
+\bibitem{b} \textsc{J. P. Boris, Proc. 4th Conf. on Numerical Simulation of Plasmas, NRL, Washington (1970).}
+
+\bibitem{c} \textsc{E. J. N. Wilson, An Introduction to Particle Accelerators, Oxford University Press (2001).}
+
+\bibitem{d} \textsc{J. D. Jackson, Classical Electrodynamics, 3.ª ed., Wiley (1999).}
+
+\bibitem{e} \textsc{J. A. Betancourt, Propuesta de proyectos de Física Computacional con Python (2026).}
+
+\bibitem{f} \textsc{Jaime A. Betancourt, P18-Ciclotron.ipynb, borrador de referencia del Proyecto 18 (2026).}
+
+\bibitem{g} \textsc{Y. Jongen et al., The IBA PET-Dedicated Cyclotrons, CYCLOTRONS'95 JACoW, p. 115 (1995).}
+
+\end{thebibliography}
+\end{multicols}
+\end{alertblock}\end{column}
+\end{columns}
+
+\end{frame}
+\end{document}
+
+
+
+
+
+%\end{frame}
+%\end{document}
