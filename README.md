@@ -3,7 +3,7 @@
 Proyecto 18 de la guía *Proyectos de Física Computacional con Python*
 (curso de Herramientas Computacionales para la Física).
 
-**Autores:** Wilmar Esteban Botina Jojoa, Esteban Rodrigo Enriquez Muño, Andrea Jimena Coral Jojoa y Hayber Adrian Erazo Alvear· **institución:** Universidad de Nariño · **Año:** 2026
+**Autores:** Wilmar Esteban Botina Jojoa, Esteban Rodrigo Enriquez Muñoz, Andrea Jimena Coral Jojoa y Hayber Adrian Erazo Alvear· **institución:** Universidad de Nariño · **Año:** 2026
 ## Descripción
 
 Simulación numérica del movimiento de una partícula cargada en un ciclotrón:
